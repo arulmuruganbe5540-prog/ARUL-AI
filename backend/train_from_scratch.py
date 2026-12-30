@@ -1,0 +1,132 @@
+"""Train a tiny ARUL language model from random initialization.
+
+This is a research starter, not a capable assistant. It downloads no pretrained
+weights and calls no external AI API. Provide a lawful UTF-8 corpus yourself.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from pathlib import Path
+
+import torch
+from torch import nn
+from torch.nn import functional as F
+
+
+class TinyARULTransformer(nn.Module):
+    def __init__(self, vocab_size: int, seq_len: int, width: int = 128,
+                 heads: int = 4, layers: int = 4, dropout: float = 0.1):
+        super().__init__()
+        self.token = nn.Embedding(vocab_size, width)
+        self.position = nn.Embedding(seq_len, width)
+        block = nn.TransformerEncoderLayer(
+            d_model=width, nhead=heads, dim_feedforward=4 * width,
+            dropout=dropout, batch_first=True, norm_first=True,
+            activation="gelu"
+        )
+        self.blocks = nn.TransformerEncoder(block, num_layers=layers)
+        self.norm = nn.LayerNorm(width)
+        self.output = nn.Linear(width, vocab_size, bias=False)
+        self.output.weight = self.token.weight
+        self.seq_len = seq_len
+
+    def forward(self, x):
+        batch, length = x.shape
+        positions = torch.arange(length, device=x.device).unsqueeze(0)
+        h = self.token(x) + self.position(positions)
+        causal_mask = torch.triu(
+            torch.ones(length, length, device=x.device, dtype=torch.bool),
+            diagonal=1
+        )
+        h = self.blocks(h, mask=causal_mask)
+        return self.output(self.norm(h))
+
+
+def batches(ids: torch.Tensor, batch_size: int, seq_len: int, device: str):
+    max_start = len(ids) - seq_len - 1
+    if max_start <= 0:
+        raise ValueError("Corpus is too small. Add more rights-cleared Tamil text.")
+    starts = torch.randint(0, max_start, (batch_size,))
+    x = torch.stack([ids[i:i + seq_len] for i in starts])
+    y = torch.stack([ids[i + 1:i + seq_len + 1] for i in starts])
+    return x.to(device), y.to(device)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--data", default="data/tamil_corpus.txt")
+    parser.add_argument("--out", default="models/arul-tiny")
+    parser.add_argument("--steps", type=int, default=1000)
+    parser.add_argument("--batch-size", type=int, default=16)
+    parser.add_argument("--seq-len", type=int, default=128)
+    parser.add_argument("--save-every", type=int, default=100)
+    parser.add_argument("--lr", type=float, default=3e-4)
+    args = parser.parse_args()
+
+    data_path = Path(args.data)
+    if not data_path.exists():
+        raise SystemExit(
+            f"Training corpus not found: {data_path}. "
+            "Create a UTF-8 corpus from data you have rights to use."
+        )
+    text = data_path.read_text(encoding="utf-8")
+    chars = sorted(set(text))
+    if len(text) < args.seq_len + 2 or len(chars) < 2:
+        raise SystemExit("Corpus is too small for this experiment.")
+
+    stoi = {ch: i for i, ch in enumerate(chars)}
+    ids = torch.tensor([stoi[ch] for ch in text], dtype=torch.long)
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    print(f"ARUL from-scratch training | device={device} | chars={len(chars)} | tokens={len(ids)}")
+
+    out_dir = Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    config = {"vocab_size": len(chars), "seq_len": args.seq_len,
+              "width": 128, "heads": 4, "layers": 4, "dropout": 0.1}
+    model = TinyARULTransformer(**config).to(device)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr)
+
+    checkpoint = out_dir / "latest.pt"
+    start_step = 0
+    if checkpoint.exists():
+        state = torch.load(checkpoint, map_location=device)
+        if state.get("config") == config and state.get("vocab") == chars:
+            model.load_state_dict(state["model"])
+            optimizer.load_state_dict(state["optimizer"])
+            start_step = int(state.get("step", 0))
+            print(f"Resuming from step {start_step}")
+        else:
+            print("Existing checkpoint does not match this corpus/config; starting fresh.")
+
+    def save(step):
+        torch.save({
+            "step": step, "config": config, "vocab": chars,
+            "model": model.state_dict(), "optimizer": optimizer.state_dict()
+        }, checkpoint)
+        (out_dir / "training.json").write_text(
+            json.dumps({"step": step, "device": device, "config": config},
+                       ensure_ascii=False, indent=2),
+            encoding="utf-8"
+        )
+        print(f"Saved checkpoint at step {step}: {checkpoint}")
+
+    model.train()
+    for step in range(start_step + 1, start_step + args.steps + 1):
+        x, y = batches(ids, args.batch_size, args.seq_len, device)
+        logits = model(x)
+        loss = F.cross_entropy(logits.reshape(-1, len(chars)), y.reshape(-1))
+        optimizer.zero_grad(set_to_none=True)
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        optimizer.step()
+        if step % 10 == 0:
+            print(f"step={step} loss={loss.item():.4f} ppl={math.exp(min(loss.item(), 20)):.2f}")
+        if step % args.save_every == 0:
+            save(step)
+    save(start_step + args.steps)
+
+
+if __name__ == "__main__":
+    main()
