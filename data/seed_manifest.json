@@ -1,0 +1,13 @@
+{
+  "project": "ARUL AI",
+  "purpose": "Small original Tamil seed text for pipeline and tokenizer testing only; not a production training corpus.",
+  "sources": [
+    {
+      "name": "ARUL AI original seed text",
+      "origin": "Original short Tamil sentences composed specifically for this repository; no external dataset was imported.",
+      "license_or_permission": "Project-created synthetic seed material; review before redistribution or any substantive model training.",
+      "collected_on": "2026-12-30",
+      "processing": "Hand-authored short sentences; UTF-8 plain text; no personal data intentionally included."
+    }
+  ]
+}
