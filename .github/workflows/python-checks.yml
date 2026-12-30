@@ -1,0 +1,31 @@
+name: ARUL AI Python checks
+
+on:
+  push:
+    paths:
+      - "backend/**"
+      - "notebooks/**"
+      - ".github/workflows/python-checks.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - "notebooks/**"
+      - ".github/workflows/python-checks.yml"
+  workflow_dispatch:
+
+jobs:
+  syntax-and-tokenizer:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile Python source
+        run: |
+          python -m py_compile backend/tokenizer.py backend/train_from_scratch.py backend/generate.py backend/validate_corpus.py backend/build_corpus.py notebooks/ARUL_AI_Starter_Training.py
+      - name: Run tokenizer tests
+        run: |
+          python -m unittest backend.tests.test_tokenizer -v
