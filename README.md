@@ -1,35 +1,56 @@
 # ARUL AI — அருள்
 
-A Tamil-first, independently controlled AI platform project.
+A Tamil-first AI platform built as an independently owned software and model-development project.
+
+## Non-negotiable ownership rule
+
+- Do not download, call, embed, or depend on another company's pretrained AI model or AI API.
+- Do not copy another product's model weights, source code, branding, or proprietary datasets.
+- Build ARUL's model architecture, tokenizer, training pipeline, datasets, evaluation, and application code in this repository.
+- Use free GPU compute only when available. Never require a payment method, paid credits, or paid GPU.
+- Every capability must be labelled honestly until implemented and tested.
 
 ## Project goals
 
-- Own the application code, data, and deployment configuration.
-- Keep model providers replaceable; prefer open-weight and locally runnable models.
-- Build the platform in small, verifiable stages.
-- Start with a working web control panel, then add backend services and model runtimes.
+- Own the application code, training code, model checkpoints, and datasets (subject to the rights of the data contributors).
+- Train a small language model from random initialization as the first research milestone.
+- Preserve training progress with checkpoints so interrupted free sessions can resume.
+- Build the Tamil-first web control panel, backend, knowledge tools, and later original media-generation research.
 - Keep this repository separate from TAMILAN CAREERS and TC-NOVA.
 
 ## Important reality check
 
-This repository starts as a software project, not a trained foundation model. Training large models and running image/video generation require substantial compute. Free cloud GPU capacity is limited and cannot be promised as unlimited. The initial build will avoid paid AI APIs and will clearly label any feature that is not yet connected to a real engine.
+A genuinely original foundation model requires large amounts of lawful training data, compute, time, and evaluation. An Android phone with no local GPU cannot train a large model. Free shared GPUs are limited and can be unavailable. The first model will therefore be deliberately small and experimental; it will not be comparable to commercial assistants.
+
+## Free compute policy
+
+- Primary free GPU notebook: Kaggle, subject to its current account quota and availability.
+- Backup: Google Colab free tier, only for notebook-based experiments and subject to its changing limits.
+- No background worker, hosted web UI, or persistent service on free notebook runtimes.
+- Save source, datasets, and checkpoints to durable project storage before a session ends.
+- Use CPU for data preparation and code work; enable GPU only for actual training.
+- Never attempt to bypass provider quotas or acceptable-use rules.
 
 ## Initial structure
 
 - `web/` — Tamil-first web interface.
-- `docs/` — architecture and implementation notes.
-- `backend/` — future self-hostable API services.
-- `models/` — model manifests and runtime configuration (not model weights).
+- `docs/` — architecture, ownership rules, and free-compute plan.
+- `backend/` — original model and backend code.
+- `data/` — dataset instructions; private or licensed datasets are not committed by default.
+- `models/` — ARUL-created checkpoints and runtime configuration; no third-party weights.
 
 ## Status
 
 - [x] Repository initialized
-- [ ] Web control panel committed
-- [ ] Backend foundation
-- [ ] Open model runtime integration
-- [ ] Knowledge and dataset management
-- [ ] Image, video, voice, and coding workflows
+- [x] Tamil-first static control panel
+- [x] Free-GPU strategy documented
+- [x] First from-scratch training script added
+- [ ] Collect and validate an original, rights-cleared Tamil corpus
+- [ ] Run the first small training experiment on an available free GPU
+- [ ] Evaluate and improve ARUL's own model
+- [ ] Build backend inference and knowledge services
+- [ ] Research original image, video, and voice models when compute and data permit
 
 ## Development principle
 
-No feature is marked complete until it is implemented and tested. No paid API or external AI provider is required by the initial project scaffold.
+No feature is marked complete until implemented and tested. No third-party pretrained AI model or paid AI API is part of the ARUL AI plan.
