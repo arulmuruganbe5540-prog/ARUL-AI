@@ -1,30 +1,41 @@
 # ARUL AI Architecture
 
-## Current phase: static control-panel foundation
+## Ownership boundary
 
-The first milestone is a static, Tamil-first control panel served from GitHub Pages. It is intentionally honest about which capabilities are not connected.
+ARUL AI is intended to become an independently developed AI system. The project will not use another company's pretrained AI model, model API, proprietary weights, or copied product code as its brain. All ARUL model weights must be produced by training ARUL-authored model code from random initialization on data that ARUL has the right to use.
 
-## Target architecture
+This is a long-term research goal, not a claim that a capable foundation model already exists.
 
-1. **Web UI** — static frontend; no AI provider dependency.
-2. **Self-hostable API** — a small backend for auth, model registry, jobs, and dataset metadata.
-3. **Model runtime** — pluggable open-weight model runners. Runtime selection depends on CPU/RAM/GPU.
-4. **Knowledge service** — document ingestion, chunking, embeddings, and retrieval with user-controlled storage.
-5. **Media workers** — optional image/video generation workers; GPU capacity is a hard constraint.
-6. **Admin and observability** — explicit model, data, job, and resource status.
+## Staged architecture
 
-## Constraints
+1. **Web UI** — original Tamil-first frontend; no external AI dependency.
+2. **Data preparation** — collect, clean, deduplicate, document provenance, and validate rights for Tamil text.
+3. **Tokenizer** — implement and version ARUL's own tokenizer.
+4. **Model architecture** — implement a small decoder-only Transformer from scratch, initialized randomly.
+5. **Training runtime** — PyTorch training code that uses CUDA when a free GPU is available and CPU for small tests.
+6. **Checkpointing** — save model, optimizer, vocabulary, configuration, and training step; resume interrupted training.
+7. **Evaluation** — maintain held-out data and test Tamil language quality, factuality, safety, and memorization.
+8. **Backend inference** — self-hostable service only after a useful model exists.
+9. **Knowledge service** — user-controlled documents and retrieval; document retrieval is not a substitute for a trained model.
+10. **Original media research** — image, video, and voice models are separate research projects requiring suitable datasets and substantial compute.
 
-- Android-only access and zero GPU budget mean development and small CPU-compatible experiments must come first.
-- Free hosted GPUs are quota-limited and can disappear; they are not a reliable unlimited production runtime.
-- Large-scale foundation-model training is not feasible on a phone or a zero-budget cloud setup.
-- Prefer open licenses and verify model/data licenses before use.
-- Never label a mock screen as a working AI feature.
+## Compute policy
 
-## Next milestones
+- First choice: free Kaggle Notebook GPU, subject to the account's live quota, queue, and session limits.
+- Backup: free Google Colab notebook GPU, subject to dynamic availability and usage restrictions.
+- Never rely on a free notebook as an always-on production server.
+- Save checkpoints and outputs to persistent storage. Notebook virtual machines can be stopped or reset.
+- Prepare data and debug on CPU; reserve GPU time for actual tensor training.
+- No paid GPU, paid credits, paid AI APIs, quota circumvention, or unattended web-app hosting on notebook runtimes.
 
-- Add a minimal backend with health endpoint and model registry.
-- Add a documented local development path.
-- Select one small open model that can be tested within available compute.
-- Add knowledge retrieval before attempting fine-tuning.
-- Add media generation only after a suitable runtime is available.
+## Current hardware reality
+
+Android-only access and zero GPU budget mean the first model must be small. Free GPU access is shared, intermittent, and not guaranteed. A small from-scratch language model can be used to validate the pipeline, but it will not immediately have the knowledge or quality of a commercial assistant. Large language, image, video, and speech foundation models are not feasible to train at commercial scale under the current constraints.
+
+## Data and licensing
+
+Only use text that the project owner created, has permission to use, or whose license explicitly permits the intended training use. Record source, license, collection date, and processing steps. Do not scrape private content or assume that publicly visible content is automatically licensed for model training.
+
+## Current phase
+
+The repository currently contains a static control panel and an initial small-model training script. No trained ARUL model or working AI inference backend exists yet.
