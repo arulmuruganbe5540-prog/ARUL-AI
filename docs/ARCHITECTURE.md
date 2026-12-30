@@ -15,9 +15,9 @@ This is a long-term research goal, not a claim that a capable foundation model a
 5. **Training runtime** — PyTorch training code that uses CUDA when a free GPU is available and CPU for small tests.
 6. **Checkpointing** — save model, optimizer, tokenizer file and SHA-256 fingerprint, configuration, and training step; resume only when tokenizer/config match.
 7. **Evaluation** — maintain held-out data and test Tamil language quality, factuality, safety, and memorization.
-8. **Backend inference** — self-hostable service only after a useful model exists.
-9. **Knowledge service** — user-controlled documents and retrieval; document retrieval is not a substitute for a trained model.
-10. **Original media research** — image, video, and voice models are separate research projects requiring suitable datasets and substantial compute.
+8. **Text generation** — minimal local next-token generation from ARUL checkpoints, with tokenizer fingerprint checks; this is not yet a chat service or useful assistant.\n9. **Backend inference** — self-hostable service only after a useful model exists.
+10. **Knowledge service** — user-controlled documents and retrieval; document retrieval is not a substitute for a trained model.
+11. **Original media research** — image, video, and voice models are separate research projects requiring suitable datasets and substantial compute.
 
 ## Compute policy
 
@@ -38,4 +38,4 @@ Only use text that the project owner created, has permission to use, or whose li
 
 ## Current phase
 
-The repository contains a static control panel, an original byte-level BPE tokenizer, and a small-model training script integrated with that tokenizer. No trained ARUL model or working AI inference backend exists yet. The starter seed corpus is for pipeline checks only, not useful assistant training.
+The repository contains a static control panel, an original byte-level BPE tokenizer, and a small-model training script integrated with that tokenizer. No trained ARUL model, useful assistant, or deployed AI inference backend exists yet. A minimal checkpoint-based text-generation script is present but has not yet been executed. The starter seed corpus is for pipeline checks only, not useful assistant training.
