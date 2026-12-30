@@ -11,8 +11,12 @@ from pathlib import Path
 
 import torch
 
-from tokenizer import ARULTokenizer
-from train_from_scratch import TinyARULTransformer
+try:  # Support package imports in tests and direct script execution.
+    from .tokenizer import ARULTokenizer
+    from .train_from_scratch import TinyARULTransformer
+except ImportError:  # `python backend/generate.py` puts backend/ on sys.path.
+    from tokenizer import ARULTokenizer
+    from train_from_scratch import TinyARULTransformer
 
 
 def load_checkpoint(path: Path, device: str):
