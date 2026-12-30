@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tokenizer import ARULTokenizer
+from backend.tokenizer import ARULTokenizer
 
 
 class TokenizerTests(unittest.TestCase):
