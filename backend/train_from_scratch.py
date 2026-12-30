@@ -6,6 +6,7 @@ weights and calls no external AI API. Provide a lawful UTF-8 corpus yourself.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -13,6 +14,8 @@ from pathlib import Path
 import torch
 from torch import nn
 from torch.nn import functional as F
+
+from tokenizer import ARULTokenizer
 
 
 class TinyARULTransformer(nn.Module):
@@ -63,7 +66,14 @@ def main():
     parser.add_argument("--seq-len", type=int, default=128)
     parser.add_argument("--save-every", type=int, default=100)
     parser.add_argument("--lr", type=float, default=3e-4)
+    parser.add_argument("--tokenizer-vocab-size", type=int, default=512)
+    parser.add_argument("--tokenizer-min-frequency", type=int, default=2)
     args = parser.parse_args()
+
+    if args.steps < 1 or args.batch_size < 1 or args.seq_len < 2:
+        raise SystemExit("--steps and --batch-size must be positive; --seq-len must be >= 2.")
+    if args.save_every < 1:
+        raise SystemExit("--save-every must be at least 1.")
 
     data_path = Path(args.data)
     if not data_path.exists():
@@ -72,19 +82,41 @@ def main():
             "Create a UTF-8 corpus from data you have rights to use."
         )
     text = data_path.read_text(encoding="utf-8")
-    chars = sorted(set(text))
-    if len(text) < args.seq_len + 2 or len(chars) < 2:
-        raise SystemExit("Corpus is too small for this experiment.")
-
-    stoi = {ch: i for i, ch in enumerate(chars)}
-    ids = torch.tensor([stoi[ch] for ch in text], dtype=torch.long)
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    print(f"ARUL from-scratch training | device={device} | chars={len(chars)} | tokens={len(ids)}")
+    if not text:
+        raise SystemExit("Training corpus is empty.")
 
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
-    config = {"vocab_size": len(chars), "seq_len": args.seq_len,
-              "width": 128, "heads": 4, "layers": 4, "dropout": 0.1}
+    tokenizer_path = out_dir / "tokenizer.json"
+    tokenizer = ARULTokenizer.train(
+        text,
+        vocab_size=args.tokenizer_vocab_size,
+        min_frequency=args.tokenizer_min_frequency,
+    )
+    tokenizer.save(tokenizer_path)
+    tokenizer_hash = hashlib.sha256(tokenizer_path.read_bytes()).hexdigest()
+    encoded = tokenizer.encode(text)
+    if len(encoded) < args.seq_len + 2:
+        raise SystemExit(
+            f"Corpus has only {len(encoded)} tokens; need at least {args.seq_len + 2}. "
+            "Use more rights-cleared training text or reduce --seq-len."
+        )
+
+    ids = torch.tensor(encoded, dtype=torch.long)
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    print(
+        f"ARUL from-scratch training | device={device} | "
+        f"tokenizer=byte-BPE | vocab={len(tokenizer.tokens)} | tokens={len(ids)}"
+    )
+
+    config = {
+        "vocab_size": len(tokenizer.tokens),
+        "seq_len": args.seq_len,
+        "width": 128,
+        "heads": 4,
+        "layers": 4,
+        "dropout": 0.1,
+    }
     model = TinyARULTransformer(**config).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr)
 
@@ -92,22 +124,35 @@ def main():
     start_step = 0
     if checkpoint.exists():
         state = torch.load(checkpoint, map_location=device)
-        if state.get("config") == config and state.get("vocab") == chars:
+        if (state.get("config") == config
+                and state.get("tokenizer_sha256") == tokenizer_hash):
             model.load_state_dict(state["model"])
             optimizer.load_state_dict(state["optimizer"])
             start_step = int(state.get("step", 0))
             print(f"Resuming from step {start_step}")
         else:
-            print("Existing checkpoint does not match this corpus/config; starting fresh.")
+            print(
+                "Existing checkpoint uses a different tokenizer/config; "
+                "starting fresh to avoid corrupt token mappings."
+            )
 
     def save(step):
         torch.save({
-            "step": step, "config": config, "vocab": chars,
-            "model": model.state_dict(), "optimizer": optimizer.state_dict()
+            "step": step,
+            "config": config,
+            "tokenizer_sha256": tokenizer_hash,
+            "tokenizer_file": str(tokenizer_path),
+            "model": model.state_dict(),
+            "optimizer": optimizer.state_dict(),
         }, checkpoint)
         (out_dir / "training.json").write_text(
-            json.dumps({"step": step, "device": device, "config": config},
-                       ensure_ascii=False, indent=2),
+            json.dumps({
+                "step": step,
+                "device": device,
+                "config": config,
+                "tokenizer": str(tokenizer_path),
+                "tokenizer_sha256": tokenizer_hash,
+            }, ensure_ascii=False, indent=2),
             encoding="utf-8"
         )
         print(f"Saved checkpoint at step {step}: {checkpoint}")
@@ -116,7 +161,9 @@ def main():
     for step in range(start_step + 1, start_step + args.steps + 1):
         x, y = batches(ids, args.batch_size, args.seq_len, device)
         logits = model(x)
-        loss = F.cross_entropy(logits.reshape(-1, len(chars)), y.reshape(-1))
+        loss = F.cross_entropy(
+            logits.reshape(-1, config["vocab_size"]), y.reshape(-1)
+        )
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
