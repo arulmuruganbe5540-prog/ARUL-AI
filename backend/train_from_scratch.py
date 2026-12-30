@@ -15,7 +15,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from tokenizer import ARULTokenizer
+try:  # Support both `python backend/train_from_scratch.py` and package imports.\n    from .tokenizer import ARULTokenizer\nexcept ImportError:  # Direct script execution puts backend/ on sys.path.\n    from tokenizer import ARULTokenizer
 
 
 class TinyARULTransformer(nn.Module):
