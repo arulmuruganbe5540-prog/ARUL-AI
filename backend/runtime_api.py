@@ -1,0 +1,116 @@
+"""Private local control API for the ARUL-owned training script.
+
+This API never accepts or executes arbitrary user-supplied Python. It can only
+launch backend/train_from_scratch.py with validated numeric parameters and the
+fixed data/tamil_corpus.txt input. Bind to localhost; do not expose publicly.
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import threading
+from pathlib import Path
+from typing import Optional
+
+from fastapi import FastAPI, Header, HTTPException
+from pydantic import BaseModel, Field
+
+ROOT = Path(__file__).resolve().parents[1]
+TRAINER = ROOT / "backend" / "train_from_scratch.py"
+CORPUS = ROOT / "data" / "tamil_corpus.txt"
+OUTPUT = ROOT / "models" / "arul-tiny"
+TOKEN = os.environ.get("ARUL_RUNTIME_TOKEN", "")
+
+app = FastAPI(title="ARUL Private Training Runtime", version="0.1.0")
+_lock = threading.Lock()
+_process: Optional[subprocess.Popen] = None
+_last_output = ""
+_last_error = ""
+
+
+class TrainingRequest(BaseModel):
+    steps: int = Field(default=100, ge=1, le=5000)
+    batch_size: int = Field(default=4, ge=1, le=32)
+    seq_len: int = Field(default=64, ge=16, le=256)
+    save_every: int = Field(default=25, ge=1, le=500)
+    learning_rate: float = Field(default=0.0003, gt=0, le=0.01)
+
+
+def require_token(authorization: Optional[str]) -> None:
+    if not TOKEN:
+        raise HTTPException(status_code=503, detail="Set ARUL_RUNTIME_TOKEN before using control endpoints.")
+    expected = "Bearer " + TOKEN
+    if authorization != expected:
+        raise HTTPException(status_code=401, detail="Invalid runtime token.")
+
+
+@app.get("/health")
+def health():
+    return {"service": "arul-private-training-runtime", "status": "ready", "arbitrary_code_execution": False}
+
+
+@app.get("/v1/training/status")
+def training_status(authorization: Optional[str] = Header(default=None)):
+    require_token(authorization)
+    running = _process is not None and _process.poll() is None
+    return {
+        "running": running,
+        "pid": _process.pid if running and _process else None,
+        "return_code": None if running or _process is None else _process.returncode,
+        "recent_output": _last_output[-6000:],
+        "recent_error": _last_error[-2000:],
+        "corpus_present": CORPUS.is_file(),
+        "checkpoint_present": (OUTPUT / "latest.pt").is_file(),
+    }
+
+
+@app.post("/v1/training/start")
+def start_training(request: TrainingRequest, authorization: Optional[str] = Header(default=None)):
+    global _process, _last_output, _last_error
+    require_token(authorization)
+    with _lock:
+        if _process is not None and _process.poll() is None:
+            raise HTTPException(status_code=409, detail="A training run is already active.")
+        if not TRAINER.is_file():
+            raise HTTPException(status_code=500, detail="ARUL training script is missing.")
+        if not CORPUS.is_file():
+            raise HTTPException(status_code=400, detail="Add a rights-cleared UTF-8 corpus at data/tamil_corpus.txt first.")
+        if CORPUS.stat().st_size < 256:
+            raise HTTPException(status_code=400, detail="Corpus is too small; add more permitted training text.")
+        command = [
+            sys.executable, str(TRAINER),
+            "--data", str(CORPUS),
+            "--out", str(OUTPUT),
+            "--steps", str(request.steps),
+            "--batch-size", str(request.batch_size),
+            "--seq-len", str(request.seq_len),
+            "--save-every", str(request.save_every),
+            "--lr", str(request.learning_rate),
+        ]
+        try:
+            _process = subprocess.Popen(
+                command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, bufsize=1, shell=False,
+            )
+            _last_output = f"Started ARUL trainer (pid={_process.pid})."
+            _last_error = ""
+        except OSError as exc:
+            raise HTTPException(status_code=500, detail=f"Could not start trainer: {exc}") from exc
+        return {"started": True, "pid": _process.pid, "message": "ARUL-owned training script started."}
+
+
+@app.post("/v1/training/stop")
+def stop_training(authorization: Optional[str] = Header(default=None)):
+    global _process
+    require_token(authorization)
+    with _lock:
+        if _process is None or _process.poll() is not None:
+            return {"stopped": False, "message": "No active training run."}
+        _process.terminate()
+        try:
+            _process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            _process.kill()
+            _process.wait(timeout=5)
+        return {"stopped": True, "return_code": _process.returncode}
