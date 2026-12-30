@@ -13,7 +13,7 @@ This is a long-term research goal, not a claim that a capable foundation model a
 3. **Tokenizer** — implement and version ARUL's own tokenizer.
 4. **Model architecture** — implement a small decoder-only Transformer from scratch, initialized randomly.
 5. **Training runtime** — PyTorch training code that uses CUDA when a free GPU is available and CPU for small tests.
-6. **Checkpointing** — save model, optimizer, vocabulary, configuration, and training step; resume interrupted training.
+6. **Checkpointing** — save model, optimizer, tokenizer file and SHA-256 fingerprint, configuration, and training step; resume only when tokenizer/config match.
 7. **Evaluation** — maintain held-out data and test Tamil language quality, factuality, safety, and memorization.
 8. **Backend inference** — self-hostable service only after a useful model exists.
 9. **Knowledge service** — user-controlled documents and retrieval; document retrieval is not a substitute for a trained model.
@@ -38,4 +38,4 @@ Only use text that the project owner created, has permission to use, or whose li
 
 ## Current phase
 
-The repository currently contains a static control panel and an initial small-model training script. No trained ARUL model or working AI inference backend exists yet.
+The repository contains a static control panel, an original byte-level BPE tokenizer, and a small-model training script integrated with that tokenizer. No trained ARUL model or working AI inference backend exists yet. The starter seed corpus is for pipeline checks only, not useful assistant training.
