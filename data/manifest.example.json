@@ -1,0 +1,13 @@
+{
+  "project": "ARUL AI",
+  "purpose": "Document the lawful origin and handling of the local training corpus.",
+  "sources": [
+    {
+      "name": "REPLACE WITH SOURCE NAME",
+      "origin": "REPLACE WITH URL OR ORIGINAL CREATOR / INTERNAL SOURCE DESCRIPTION",
+      "license_or_permission": "REPLACE WITH LICENSE NAME OR EXPLICIT PERMISSION DETAILS",
+      "collected_on": "YYYY-MM-DD",
+      "processing": "Describe cleaning, deduplication, and transformations."
+    }
+  ]
+}
