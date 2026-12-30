@@ -11,6 +11,25 @@ The starter trainer expects `data/tamil_corpus.txt`, but that file is intentiona
 3. Copy `data/manifest.example.json` to `data/manifest.json`.
 4. Replace every example value in the manifest with the real source details. Do not claim permission you do not have.
 
+## Build a corpus from your own approved text files
+
+The helper combines only the local files you explicitly pass to it. It does not
+download or scrape anything. Example (replace the details with truthful values):
+
+```bash
+python backend/build_corpus.py \
+  --input ./my-tamil-notes.txt \
+  --source-name "My original writing" \
+  --origin "Written by me; local file" \
+  --permission "Original text; I grant permission for ARUL AI training" \
+  --collected-on 2026-12-30
+```
+
+You can repeat `--input` for more files. It creates
+`data/tamil_corpus.txt` and `data/manifest.json`. Existing files are not
+overwritten unless you deliberately add `--overwrite`. The manifest only
+records the details you enter; it does not prove that permission is valid.
+
 ## Validate
 
 From the repository root, run:
