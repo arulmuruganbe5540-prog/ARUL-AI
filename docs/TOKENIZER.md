@@ -43,9 +43,10 @@ python backend/tokenizer.py decode \
 - The algorithm is a compact educational BPE implementation. It does not
   perform Tamil morphology, word segmentation, or linguistic normalization.
 - Training is deterministic for the same input and parameters.
-- This tokenizer is not yet wired into `train_from_scratch.py`; the current
-  trainer still uses its own character vocabulary. Integration is a separate
-  next step and must include checkpoint-format compatibility handling.
+- The from-scratch trainer now trains/loads this tokenizer for each corpus and
+  uses its token IDs as model input. It saves `tokenizer.json` beside the
+  checkpoint and records a SHA-256 fingerprint. A checkpoint resumes only
+  when both model configuration and tokenizer fingerprint match.
 
 ## Tests
 
