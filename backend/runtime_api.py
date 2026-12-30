@@ -27,6 +27,7 @@ _lock = threading.Lock()
 _process: Optional[subprocess.Popen] = None
 _last_output = ""
 _last_error = ""
+LOG_FILE = ROOT / "models" / "arul-tiny" / "runtime.log"
 
 
 class TrainingRequest(BaseModel):
@@ -58,7 +59,7 @@ def training_status(authorization: Optional[str] = Header(default=None)):
         "running": running,
         "pid": _process.pid if running and _process else None,
         "return_code": None if running or _process is None else _process.returncode,
-        "recent_output": _last_output[-6000:],
+        "recent_output": LOG_FILE.read_text(encoding="utf-8", errors="replace")[-6000:] if LOG_FILE.is_file() else _last_output[-6000:],
         "recent_error": _last_error[-2000:],
         "corpus_present": CORPUS.is_file(),
         "checkpoint_present": (OUTPUT / "latest.pt").is_file(),
@@ -89,10 +90,12 @@ def start_training(request: TrainingRequest, authorization: Optional[str] = Head
             "--lr", str(request.learning_rate),
         ]
         try:
-            _process = subprocess.Popen(
-                command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                text=True, bufsize=1, shell=False,
-            )
+            OUTPUT.mkdir(parents=True, exist_ok=True)
+            with LOG_FILE.open("w", encoding="utf-8") as log_handle:
+                _process = subprocess.Popen(
+                    command, cwd=ROOT, stdout=log_handle, stderr=subprocess.STDOUT,
+                    text=True, shell=False,
+                )
             _last_output = f"Started ARUL trainer (pid={_process.pid})."
             _last_error = ""
         except OSError as exc:
