@@ -56,6 +56,7 @@ class TrainingRequest(BaseModel):
     learning_rate: float = Field(default=0.0003, gt=0, le=0.01)
     tokenizer_vocab_size: int = Field(default=512, ge=256, le=4096)
     eval_batches: int = Field(default=10, ge=1, le=100)
+    validation_fraction: float = Field(default=0.1, ge=0.05, le=0.3)
 
 
 def _read_metrics():
@@ -122,6 +123,7 @@ def start_training(request: TrainingRequest, authorization: Optional[str] = Head
             "--lr", str(request.learning_rate),
             "--tokenizer-vocab-size", str(request.tokenizer_vocab_size),
             "--eval-batches", str(request.eval_batches),
+            "--validation-fraction", str(request.validation_fraction),
         ]
         try:
             OUTPUT.mkdir(parents=True, exist_ok=True)
