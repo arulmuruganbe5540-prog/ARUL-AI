@@ -55,6 +55,17 @@ class TrainingRequest(BaseModel):
     save_every: int = Field(default=25, ge=1, le=500)
     learning_rate: float = Field(default=0.0003, gt=0, le=0.01)
     tokenizer_vocab_size: int = Field(default=512, ge=256, le=4096)
+    eval_batches: int = Field(default=10, ge=1, le=100)
+
+
+def _read_metrics():
+    metrics_path = OUTPUT / "training.json"
+    if not metrics_path.is_file():
+        return None
+    try:
+        return json.loads(metrics_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
 
 
 def require_token(authorization: Optional[str]) -> None:
@@ -82,7 +93,8 @@ def training_status(authorization: Optional[str] = Header(default=None)):
         "recent_error": _last_error[-2000:],
         "corpus_present": CORPUS.is_file(),
         "checkpoint_present": (OUTPUT / "latest.pt").is_file(),
-        "training_metrics": json.loads((OUTPUT / "training.json").read_text(encoding="utf-8")) if (OUTPUT / "training.json").is_file() else None,
+        "training_metrics": _read_metrics(),
+        "compute": {"device": "cuda" if torch.cuda.is_available() else "cpu", "gpu_name": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None},
     }
 
 
@@ -109,6 +121,7 @@ def start_training(request: TrainingRequest, authorization: Optional[str] = Head
             "--save-every", str(request.save_every),
             "--lr", str(request.learning_rate),
             "--tokenizer-vocab-size", str(request.tokenizer_vocab_size),
+            "--eval-batches", str(request.eval_batches),
         ]
         try:
             OUTPUT.mkdir(parents=True, exist_ok=True)
@@ -146,6 +159,10 @@ def training_versions(authorization: Optional[str] = Header(default=None)):
     require_token(authorization)
     versions = []
     if OUTPUT.is_dir():
+        best = OUTPUT / "best.pt"
+        if best.is_file():
+            stat = best.stat()
+            versions.append({"name": best.name, "size_bytes": stat.st_size, "modified_at": stat.st_mtime})
         for path in sorted(OUTPUT.glob("step-*.pt"), reverse=True):
             stat = path.stat()
             versions.append({"name": path.name, "size_bytes": stat.st_size, "modified_at": stat.st_mtime})
@@ -161,7 +178,8 @@ def training_versions(authorization: Optional[str] = Header(default=None)):
 def model_generate(request: GenerateRequest, authorization: Optional[str] = Header(default=None)):
     """Generate a sample using only the locally trained ARUL checkpoint."""
     require_token(authorization)
-    checkpoint = OUTPUT / "latest.pt"
+    best_checkpoint = OUTPUT / "best.pt"
+    checkpoint = best_checkpoint if best_checkpoint.is_file() else OUTPUT / "latest.pt"
     tokenizer_path = OUTPUT / "tokenizer.json"
     if not checkpoint.is_file() or not tokenizer_path.is_file():
         raise HTTPException(status_code=404, detail="ARUL v2 checkpoint/tokenizer not found. Train the model first.")
