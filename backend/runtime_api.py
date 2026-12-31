@@ -100,7 +100,11 @@ def training_status(authorization: Optional[str] = Header(default=None)):
     }
 
 
-@app.get("/v1/data/quality")\ndef data_quality_report(authorization: Optional[str] = Header(default=None)):\n    """Return a read-only quality report for the fixed local training corpus."""\n    require_token(authorization)\n    return inspect_corpus(CORPUS, ROOT / "data" / "manifest.json")\n\n\n@app.post("/v1/training/start")
+@app.get("/v1/data/quality")
+def data_quality_report(authorization: Optional[str] = Header(default=None)):
+    """Return a read-only quality report for the fixed local training corpus."""
+    require_token(authorization)
+    return inspect_corpus(CORPUS, ROOT / "data" / "manifest.json")\n\n\n@app.post("/v1/training/start")
 def start_training(request: TrainingRequest, authorization: Optional[str] = Header(default=None)):
     global _process, _last_output, _last_error
     require_token(authorization)
