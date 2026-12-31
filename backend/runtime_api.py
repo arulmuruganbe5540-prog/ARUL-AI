@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from backend.generate import generate, load_checkpoint
 from backend.tokenizer import ARULTokenizer
 from backend.train_from_scratch import TinyARULTransformer
+from backend.data_quality import inspect_corpus
 import hashlib
 import json
 import torch
@@ -99,7 +100,7 @@ def training_status(authorization: Optional[str] = Header(default=None)):
     }
 
 
-@app.post("/v1/training/start")
+@app.get("/v1/data/quality")\ndef data_quality_report(authorization: Optional[str] = Header(default=None)):\n    """Return a read-only quality report for the fixed local training corpus."""\n    require_token(authorization)\n    return inspect_corpus(CORPUS, ROOT / "data" / "manifest.json")\n\n\n@app.post("/v1/training/start")
 def start_training(request: TrainingRequest, authorization: Optional[str] = Header(default=None)):
     global _process, _last_output, _last_error
     require_token(authorization)
