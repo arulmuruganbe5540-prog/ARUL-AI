@@ -44,3 +44,11 @@ The runtime uses the host device; it does not attach a Kaggle/Colab GPU automati
 The trainer now splits the raw corpus into training and validation portions before fitting the tokenizer. The default split is 90% training and 10% validation; validation text is not used to learn tokenizer merges or update model weights. Each checkpoint records a validation loss estimated over ten random validation batches, and the runtime writes this generation to `models/arul-tiny-v2` so the earlier `models/arul-tiny` output is not overwritten.
 
 Use a corpus large enough that both splits contain at least `seq_len + 2` tokens. The reported validation loss is an estimate from sampled batches, not a guarantee of conversational quality. Keep a separate final test set for model-selection decisions once the corpus grows.
+
+## Phase 4 — model evaluation console and best-checkpoint tracking
+
+The runtime now exposes an authenticated `POST /v1/model/generate` endpoint. It loads the best checkpoint selected by held-out validation loss (falling back to latest when no best checkpoint exists), verifies the tokenizer SHA-256 fingerprint, and generates with the ARUL model only. The Cloud Lab includes a prompt-testing panel with token limit, temperature, and top-k controls.
+
+Training controls include learning rate, checkpoint interval, validation split, and number of sampled validation batches. Each save records the current validation loss and preserves the lowest-validation-loss checkpoint as `best.pt`; the latest checkpoint and step snapshots remain available. Runtime status reports the detected CPU/GPU and training metrics. Metrics JSON is written through a temporary file and renamed to reduce partial-read errors.
+
+Validation loss is a language-model next-token metric, not a measure of factual correctness, Tamil conversation quality, safety, or reasoning. Always test a separate set of prompts and inspect outputs before treating a checkpoint as useful. A lower validation loss does not by itself prove that ARUL is a capable assistant.
