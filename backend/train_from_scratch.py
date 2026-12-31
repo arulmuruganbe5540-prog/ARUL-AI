@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import json
 import math
+import shutil
 from pathlib import Path
 
 import torch
@@ -148,6 +149,8 @@ def main():
             "model": model.state_dict(),
             "optimizer": optimizer.state_dict(),
         }, checkpoint)
+        # Preserve an immutable snapshot for each saved training step.
+        shutil.copy2(checkpoint, out_dir / f"step-{step:08d}.pt")
         (out_dir / "training.json").write_text(
             json.dumps({
                 "step": step,
