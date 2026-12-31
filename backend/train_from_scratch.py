@@ -64,7 +64,7 @@ def batches(ids: torch.Tensor, batch_size: int, seq_len: int, device: str):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", default="data/tamil_corpus.txt")
-    parser.add_argument("--out", default="models/arul-tiny")
+    parser.add_argument("--out", default="models/arul-tiny-v2")
     parser.add_argument("--steps", type=int, default=1000)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--seq-len", type=int, default=128)
@@ -72,12 +72,15 @@ def main():
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--tokenizer-vocab-size", type=int, default=512)
     parser.add_argument("--tokenizer-min-frequency", type=int, default=2)
+    parser.add_argument("--validation-fraction", type=float, default=0.1)
     args = parser.parse_args()
 
     if args.steps < 1 or args.batch_size < 1 or args.seq_len < 2:
         raise SystemExit("--steps and --batch-size must be positive; --seq-len must be >= 2.")
     if args.save_every < 1:
         raise SystemExit("--save-every must be at least 1.")
+    if not 0.05 <= args.validation_fraction <= 0.3:
+        raise SystemExit("--validation-fraction must be between 0.05 and 0.3.")
 
     data_path = Path(args.data)
     if not data_path.exists():
@@ -89,28 +92,47 @@ def main():
     if not text:
         raise SystemExit("Training corpus is empty.")
 
+    # Split the raw corpus before tokenizer training to avoid fitting tokenizer
+    # merges on validation text. Prefer a line boundary to avoid cutting UTF-8
+    # text in the middle of a sentence.
+    split_at = int(len(text) * (1.0 - args.validation_fraction))
+    line_boundary = text.find("\\n", split_at)
+    if line_boundary != -1 and line_boundary < int(len(text) * 0.98):
+        split_at = line_boundary + 1
+    train_text, validation_text = text[:split_at], text[split_at:]
+    if not train_text.strip() or not validation_text.strip():
+        raise SystemExit("Corpus is too small for a train/validation split; add more rights-cleared text.")
+
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     tokenizer_path = out_dir / "tokenizer.json"
     tokenizer = ARULTokenizer.train(
-        text,
+        train_text,
         vocab_size=args.tokenizer_vocab_size,
         min_frequency=args.tokenizer_min_frequency,
     )
     tokenizer.save(tokenizer_path)
     tokenizer_hash = hashlib.sha256(tokenizer_path.read_bytes()).hexdigest()
-    encoded = tokenizer.encode(text)
-    if len(encoded) < args.seq_len + 2:
+    train_ids = tokenizer.encode(train_text)
+    validation_ids = tokenizer.encode(validation_text)
+    if len(train_ids) < args.seq_len + 2:
         raise SystemExit(
-            f"Corpus has only {len(encoded)} tokens; need at least {args.seq_len + 2}. "
+            f"Training split has only {len(train_ids)} tokens; need at least {args.seq_len + 2}. "
             "Use more rights-cleared training text or reduce --seq-len."
         )
+    if len(validation_ids) < args.seq_len + 2:
+        raise SystemExit(
+            f"Validation split has only {len(validation_ids)} tokens; need at least {args.seq_len + 2}. "
+            "Use a larger corpus or reduce --seq-len."
+        )
 
-    ids = torch.tensor(encoded, dtype=torch.long)
+    ids = torch.tensor(train_ids, dtype=torch.long)
+    validation_ids = torch.tensor(validation_ids, dtype=torch.long)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(
         f"ARUL from-scratch training | device={device} | "
-        f"tokenizer=byte-BPE | vocab={len(tokenizer.tokens)} | tokens={len(ids)}"
+        f"tokenizer=byte-BPE | vocab={len(tokenizer.tokens)} | "
+        f"train_tokens={len(ids)} | validation_tokens={len(validation_ids)}"
     )
 
     config = {
@@ -140,12 +162,27 @@ def main():
                 "starting fresh to avoid corrupt token mappings."
             )
 
+    @torch.inference_mode()
+    def validation_loss(eval_batches: int = 10) -> float:
+        model.eval()
+        values = []
+        for _ in range(eval_batches):
+            x_val, y_val = batches(validation_ids, args.batch_size, args.seq_len, device)
+            logits_val = model(x_val)
+            values.append(F.cross_entropy(
+                logits_val.reshape(-1, config["vocab_size"]), y_val.reshape(-1)
+            ).item())
+        model.train()
+        return sum(values) / len(values)
+
     def save(step):
+        val_loss = validation_loss()
         torch.save({
             "step": step,
             "config": config,
             "tokenizer_sha256": tokenizer_hash,
             "tokenizer_file": str(tokenizer_path),
+            "validation_loss": val_loss,
             "model": model.state_dict(),
             "optimizer": optimizer.state_dict(),
         }, checkpoint)
@@ -158,10 +195,12 @@ def main():
                 "config": config,
                 "tokenizer": str(tokenizer_path),
                 "tokenizer_sha256": tokenizer_hash,
+                "validation_loss": val_loss,
+                "validation_fraction": args.validation_fraction,
             }, ensure_ascii=False, indent=2),
             encoding="utf-8"
         )
-        print(f"Saved checkpoint at step {step}: {checkpoint}")
+        print(f"Saved checkpoint at step {step}: {checkpoint} | validation_loss={val_loss:.4f}")
 
     model.train()
     for step in range(start_step + 1, start_step + args.steps + 1):
@@ -175,7 +214,7 @@ def main():
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
         if step % 10 == 0:
-            print(f"step={step} loss={loss.item():.4f} ppl={math.exp(min(loss.item(), 20)):.2f}")
+            print(f"step={step} train_loss={loss.item():.4f} train_ppl={math.exp(min(loss.item(), 20)):.2f}")
         if step % args.save_every == 0:
             save(step)
     save(start_step + args.steps)
