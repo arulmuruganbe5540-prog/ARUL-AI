@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,7 +23,10 @@ CORPUS = ROOT / "data" / "tamil_corpus.txt"
 OUTPUT = ROOT / "models" / "arul-tiny"
 TOKEN = os.environ.get("ARUL_RUNTIME_TOKEN", "")
 
-app = FastAPI(title="ARUL Private Training Runtime", version="0.1.0")
+app = FastAPI(title="ARUL Private Training Runtime", version="0.2.0")
+_allowed_origins = [item.strip() for item in os.environ.get("ARUL_ALLOWED_ORIGINS", "").split(",") if item.strip()]
+if _allowed_origins:
+    app.add_middleware(CORSMiddleware, allow_origins=_allowed_origins, allow_credentials=False, allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Authorization", "Content-Type"])
 _lock = threading.Lock()
 _process: Optional[subprocess.Popen] = None
 _last_output = ""
@@ -36,6 +40,7 @@ class TrainingRequest(BaseModel):
     seq_len: int = Field(default=64, ge=16, le=256)
     save_every: int = Field(default=25, ge=1, le=500)
     learning_rate: float = Field(default=0.0003, gt=0, le=0.01)
+    tokenizer_vocab_size: int = Field(default=512, ge=256, le=4096)
 
 
 def require_token(authorization: Optional[str]) -> None:
@@ -88,6 +93,7 @@ def start_training(request: TrainingRequest, authorization: Optional[str] = Head
             "--seq-len", str(request.seq_len),
             "--save-every", str(request.save_every),
             "--lr", str(request.learning_rate),
+            "--tokenizer-vocab-size", str(request.tokenizer_vocab_size),
         ]
         try:
             OUTPUT.mkdir(parents=True, exist_ok=True)
@@ -117,3 +123,19 @@ def stop_training(authorization: Optional[str] = Header(default=None)):
             _process.kill()
             _process.wait(timeout=5)
         return {"stopped": True, "return_code": _process.returncode}
+
+
+@app.get("/v1/training/versions")
+def training_versions(authorization: Optional[str] = Header(default=None)):
+    """List checkpoint metadata without exposing checkpoint bytes."""
+    require_token(authorization)
+    versions = []
+    if OUTPUT.is_dir():
+        for path in sorted(OUTPUT.glob("step-*.pt"), reverse=True):
+            stat = path.stat()
+            versions.append({"name": path.name, "size_bytes": stat.st_size, "modified_at": stat.st_mtime})
+        latest = OUTPUT / "latest.pt"
+        if latest.is_file():
+            stat = latest.stat()
+            versions.insert(0, {"name": "latest.pt", "size_bytes": stat.st_size, "modified_at": stat.st_mtime})
+    return {"versions": versions, "count": len(versions)}
