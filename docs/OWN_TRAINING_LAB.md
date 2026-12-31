@@ -21,3 +21,19 @@ Build an ARUL-owned orchestration backend and provider adapters only where offic
 
 ## Training model
 Use the repository's randomly initialized ARUL tiny Transformer. Do not add external pretrained model downloads. Train only on rights-cleared Tamil text. A GPU session is an ephemeral worker, not the owner of the model or training process.
+
+
+## Phase 2 — connected runtime console
+
+Cloud Lab now has an authenticated console for a separately hosted ARUL Runtime API. It can health-check the runtime, read training status, start/stop the fixed ARUL trainer, and list immutable checkpoint snapshots. It does not execute arbitrary notebook cells, provision GPU, or control Kaggle/Colab sessions. Those providers remain user-launched compute hosts under their terms.
+
+### Runtime deployment
+
+1. Install requirements-runtime.txt and a PyTorch build suitable for the host.
+2. Set a long random ARUL_RUNTIME_TOKEN secret.
+3. Set ARUL_ALLOWED_ORIGINS to the exact HTTPS origin serving ARUL Cloud Lab.
+4. Ensure data/tamil_corpus.txt exists and is rights-cleared.
+5. Run uvicorn backend.runtime_api:app --host 0.0.0.0 --port 8000 behind an HTTPS reverse proxy. Never expose it without TLS and a strong token.
+6. Enter the HTTPS runtime URL and token in Cloud Lab. The token is kept in session storage only.
+
+The runtime uses the host device; it does not attach a Kaggle/Colab GPU automatically. For Kaggle/Colab, launch the notebook in the provider UI and save checkpoints to persistent storage.
