@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 ROOT = Path(__file__).resolve().parents[1]
 TRAINER = ROOT / "backend" / "train_from_scratch.py"
 CORPUS = ROOT / "data" / "tamil_corpus.txt"
-OUTPUT = ROOT / "models" / "arul-tiny"
+OUTPUT = ROOT / "models" / "arul-tiny-v2"
 TOKEN = os.environ.get("ARUL_RUNTIME_TOKEN", "")
 
 app = FastAPI(title="ARUL Private Training Runtime", version="0.2.0")
