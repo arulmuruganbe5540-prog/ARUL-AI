@@ -17,6 +17,13 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from backend.generate import generate, load_checkpoint
+from backend.tokenizer import ARULTokenizer
+from backend.train_from_scratch import TinyARULTransformer
+import hashlib
+import json
+import torch
+
 ROOT = Path(__file__).resolve().parents[1]
 TRAINER = ROOT / "backend" / "train_from_scratch.py"
 CORPUS = ROOT / "data" / "tamil_corpus.txt"
@@ -31,7 +38,14 @@ _lock = threading.Lock()
 _process: Optional[subprocess.Popen] = None
 _last_output = ""
 _last_error = ""
-LOG_FILE = ROOT / "models" / "arul-tiny" / "runtime.log"
+LOG_FILE = OUTPUT / "runtime.log"
+
+
+class GenerateRequest(BaseModel):
+    prompt: str = Field(min_length=1, max_length=2000)
+    max_new_tokens: int = Field(default=100, ge=1, le=256)
+    temperature: float = Field(default=0.7, gt=0.05, le=2.0)
+    top_k: int = Field(default=40, ge=0, le=200)
 
 
 class TrainingRequest(BaseModel):
@@ -68,6 +82,7 @@ def training_status(authorization: Optional[str] = Header(default=None)):
         "recent_error": _last_error[-2000:],
         "corpus_present": CORPUS.is_file(),
         "checkpoint_present": (OUTPUT / "latest.pt").is_file(),
+        "training_metrics": json.loads((OUTPUT / "training.json").read_text(encoding="utf-8")) if (OUTPUT / "training.json").is_file() else None,
     }
 
 
@@ -139,3 +154,39 @@ def training_versions(authorization: Optional[str] = Header(default=None)):
             stat = latest.stat()
             versions.insert(0, {"name": "latest.pt", "size_bytes": stat.st_size, "modified_at": stat.st_mtime})
     return {"versions": versions, "count": len(versions)}
+
+
+
+@app.post("/v1/model/generate")
+def model_generate(request: GenerateRequest, authorization: Optional[str] = Header(default=None)):
+    """Generate a sample using only the locally trained ARUL checkpoint."""
+    require_token(authorization)
+    checkpoint = OUTPUT / "latest.pt"
+    tokenizer_path = OUTPUT / "tokenizer.json"
+    if not checkpoint.is_file() or not tokenizer_path.is_file():
+        raise HTTPException(status_code=404, detail="ARUL v2 checkpoint/tokenizer not found. Train the model first.")
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    try:
+        state = load_checkpoint(checkpoint, device)
+        config = state.get("config")
+        expected_hash = state.get("tokenizer_sha256")
+        actual_hash = hashlib.sha256(tokenizer_path.read_bytes()).hexdigest()
+        if not isinstance(config, dict) or expected_hash != actual_hash:
+            raise ValueError("Checkpoint and tokenizer fingerprint do not match.")
+        tokenizer = ARULTokenizer.load(tokenizer_path)
+        model = TinyARULTransformer(**config).to(device)
+        model.load_state_dict(state["model"])
+        model.eval()
+        answer = generate(
+            model, tokenizer, request.prompt, request.max_new_tokens,
+            request.temperature, request.top_k, device
+        )
+        return {
+            "text": answer,
+            "device": device,
+            "checkpoint": checkpoint.name,
+            "step": state.get("step"),
+            "validation_loss": state.get("validation_loss"),
+        }
+    except (OSError, ValueError, KeyError, RuntimeError) as exc:
+        raise HTTPException(status_code=500, detail=f"ARUL model test failed: {exc}") from exc
