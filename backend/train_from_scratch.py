@@ -73,6 +73,7 @@ def main():
     parser.add_argument("--tokenizer-vocab-size", type=int, default=512)
     parser.add_argument("--tokenizer-min-frequency", type=int, default=2)
     parser.add_argument("--validation-fraction", type=float, default=0.1)
+    parser.add_argument("--eval-batches", type=int, default=10)
     args = parser.parse_args()
 
     if args.steps < 1 or args.batch_size < 1 or args.seq_len < 2:
@@ -81,6 +82,8 @@ def main():
         raise SystemExit("--save-every must be at least 1.")
     if not 0.05 <= args.validation_fraction <= 0.3:
         raise SystemExit("--validation-fraction must be between 0.05 and 0.3.")
+    if not 1 <= args.eval_batches <= 100:
+        raise SystemExit("--eval-batches must be between 1 and 100.")
 
     data_path = Path(args.data)
     if not data_path.exists():
@@ -163,7 +166,7 @@ def main():
             )
 
     @torch.inference_mode()
-    def validation_loss(eval_batches: int = 10) -> float:
+    def validation_loss(eval_batches: int = args.eval_batches) -> float:
         model.eval()
         values = []
         for _ in range(eval_batches):
@@ -175,7 +178,17 @@ def main():
         model.train()
         return sum(values) / len(values)
 
+    best_path = out_dir / "best.pt"
+    best_validation_loss = float("inf")
+    if (out_dir / "training.json").is_file():
+        try:
+            previous_metrics = json.loads((out_dir / "training.json").read_text(encoding="utf-8"))
+            best_validation_loss = float(previous_metrics.get("best_validation_loss", "inf"))
+        except (ValueError, TypeError, OSError):
+            pass
+
     def save(step):
+        nonlocal best_validation_loss
         val_loss = validation_loss()
         torch.save({
             "step": step,
@@ -188,8 +201,11 @@ def main():
         }, checkpoint)
         # Preserve an immutable snapshot for each saved training step.
         shutil.copy2(checkpoint, out_dir / f"step-{step:08d}.pt")
-        (out_dir / "training.json").write_text(
-            json.dumps({
+        if val_loss < best_validation_loss:
+            best_validation_loss = val_loss
+            shutil.copy2(checkpoint, best_path)
+        metrics = {
+                "step": step,
                 "step": step,
                 "device": device,
                 "config": config,
@@ -197,9 +213,15 @@ def main():
                 "tokenizer_sha256": tokenizer_hash,
                 "validation_loss": val_loss,
                 "validation_fraction": args.validation_fraction,
-            }, ensure_ascii=False, indent=2),
-            encoding="utf-8"
+                "eval_batches": args.eval_batches,
+                "best_validation_loss": best_validation_loss,
+            }
+        metrics_path = out_dir / "training.json"
+        temporary_metrics_path = out_dir / "training.json.tmp"
+        temporary_metrics_path.write_text(
+            json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8"
         )
+        temporary_metrics_path.replace(metrics_path)
         print(f"Saved checkpoint at step {step}: {checkpoint} | validation_loss={val_loss:.4f}")
 
     model.train()
