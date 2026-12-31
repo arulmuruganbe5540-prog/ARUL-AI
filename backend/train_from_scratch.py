@@ -183,7 +183,7 @@ def main():
     if (out_dir / "training.json").is_file():
         try:
             previous_metrics = json.loads((out_dir / "training.json").read_text(encoding="utf-8"))
-            if previous_metrics.get("tokenizer_sha256") == tokenizer_hash and previous_metrics.get("config") == config:
+            if best_path.is_file() and previous_metrics.get("tokenizer_sha256") == tokenizer_hash and previous_metrics.get("config") == config:
                 best_validation_loss = float(previous_metrics.get("best_validation_loss", "inf"))
         except (ValueError, TypeError, OSError):
             pass
