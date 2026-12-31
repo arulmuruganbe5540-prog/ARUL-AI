@@ -52,3 +52,14 @@ The runtime now exposes an authenticated `POST /v1/model/generate` endpoint. It 
 Training controls include learning rate, checkpoint interval, validation split, and number of sampled validation batches. Each save records the current validation loss and preserves the lowest-validation-loss checkpoint as `best.pt`; the latest checkpoint and step snapshots remain available. Runtime status reports the detected CPU/GPU and training metrics. Metrics JSON is written through a temporary file and renamed to reduce partial-read errors.
 
 Validation loss is a language-model next-token metric, not a measure of factual correctness, Tamil conversation quality, safety, or reasoning. Always test a separate set of prompts and inspect outputs before treating a checkpoint as useful. A lower validation loss does not by itself prove that ARUL is a capable assistant.
+
+
+## Phase 5 — independent test-set evaluation
+
+Use `backend/evaluate.py` with a separate UTF-8 test file that was not included in the training or validation corpus:
+
+```bash
+python -m backend.evaluate --data data/heldout_test.txt --checkpoint models/arul-tiny-v2/best.pt --eval-batches 50 --output models/arul-tiny-v2/test-report.json
+```
+
+The evaluator checks that the checkpoint and tokenizer fingerprints match, records the test file SHA-256, and reports token-weighted next-token loss and perplexity. Keep this test file separate and do not tune model settings against it repeatedly; otherwise it stops being an independent test set. The report does not measure factual accuracy, instruction following, safety, or Tamil conversational usefulness. Those need a human-reviewed prompt/answer benchmark.
