@@ -25,7 +25,7 @@ jobs:
           python-version: "3.11"
       - name: Compile Python source
         run: |
-          python -m py_compile backend/tokenizer.py backend/train_from_scratch.py backend/generate.py backend/evaluate.py backend/runtime_api.py backend/validate_corpus.py backend/build_corpus.py notebooks/ARUL_AI_Starter_Training.py
+          python -m py_compile backend/tokenizer.py backend/train_from_scratch.py backend/generate.py backend/evaluate.py backend/data_quality.py backend/runtime_api.py backend/validate_corpus.py backend/build_corpus.py notebooks/ARUL_AI_Starter_Training.py
       - name: Run tokenizer tests
         run: |
           python -m unittest backend.tests.test_tokenizer -v
