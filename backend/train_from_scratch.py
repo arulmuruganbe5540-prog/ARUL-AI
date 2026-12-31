@@ -96,7 +96,7 @@ def main():
     # merges on validation text. Prefer a line boundary to avoid cutting UTF-8
     # text in the middle of a sentence.
     split_at = int(len(text) * (1.0 - args.validation_fraction))
-    line_boundary = text.find("\\n", split_at)
+    line_boundary = text.find("\n", split_at)
     if line_boundary != -1 and line_boundary < int(len(text) * 0.98):
         split_at = line_boundary + 1
     train_text, validation_text = text[:split_at], text[split_at:]
