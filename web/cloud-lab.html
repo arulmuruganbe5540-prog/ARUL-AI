@@ -16,6 +16,19 @@
 <div class="toolbar" style="margin:12px 0"><button class="btn primary" id="startTraining">பயிற்சியைத் தொடங்கு</button><button class="btn" id="stopTraining">நிறுத்து</button><button class="btn" id="loadVersions">Model Versions</button></div>
 <pre id="runtimeOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1422;padding:12px;border-radius:8px;color:#cfe5e0;min-height:54px">Runtime இணைக்கப்பட்ட பிறகு நிலை இங்கே தெரியும்.</pre><div id="versionList" class="tiny"></div>
 <p class="tiny">HTTPS மற்றும் வலுவான token அவசியம். Token இந்த tab-இன் session-இல் மட்டுமே சேமிக்கப்படும். GPU தானாகக் கிடைக்காது; Runtime இயங்கும் கணினியின் CPU/GPU மட்டுமே பயன்படும்.</p></div>
+<div class="panel" id="model-evaluation">
+<div class="titlebar"><div><b>ARUL மாடல் சோதனை</b><div class="tiny">பயிற்சி முடிந்த checkpoint-ஐ வைத்து சொந்த மாடலின் பதிலைச் சோதிக்கவும்</div></div><span class="status">உள்ளூர் ARUL model</span></div>
+<label style="display:block;margin-top:12px">கேள்வி / Prompt<textarea id="evalPrompt" style="min-height:90px" placeholder="உதாரணம்: தமிழ் மொழி என்றால் என்ன?">வணக்கம்! உன் பெயர் என்ன?</textarea></label>
+<div class="grid" style="margin-top:10px">
+<label>புதிய tokens<input id="evalTokens" type="number" min="1" max="256" value="80" style="display:block;width:100%;padding:9px;background:#0b1422;color:#edf4ff;border:1px solid #3a4e6b;border-radius:8px"></label>
+<label>Temperature<input id="evalTemp" type="number" min="0.05" max="2" step="0.05" value="0.7" style="display:block;width:100%;padding:9px;background:#0b1422;color:#edf4ff;border:1px solid #3a4e6b;border-radius:8px"></label>
+<label>Top-K<input id="evalTopK" type="number" min="0" max="200" value="40" style="display:block;width:100%;padding:9px;background:#0b1422;color:#edf4ff;border:1px solid #3a4e6b;border-radius:8px"></label>
+</div>
+<div class="toolbar"><button class="btn primary" id="runEval">மாடல் பதிலைச் சோதிக்க</button><button class="btn" id="refreshMetrics">பயிற்சி மதிப்பீட்டை புதுப்பி</button></div>
+<div class="tiny" id="evalMeta">Checkpoint விவரம் இணைப்புக்குப் பிறகு தெரியும்.</div>
+<pre id="evalOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1422;padding:12px;border-radius:8px;min-height:80px">மாடல் பதில் இங்கே வரும்.</pre>
+<div class="tiny">குறிப்பு: இது பயிற்சி பெற்ற ARUL checkpoint-ஐ மட்டுமே பயன்படுத்தும். தரமற்ற பதில் வந்தால் அது model quality பிரச்சினை; பதிலை உருவாக்க வேறு AI API பயன்படுத்தப்படாது.</div>
+</div>
 <div id="notebook"><div class="titlebar"><div><b>Untitled — ARUL Training</b><div class="tiny">Python 3 · Jupyter Notebook வடிவம்</div></div><button class="btn" id="add">+ Code cell</button></div>
 <div id="cells"><section class="cell"><div class="cellhead"><b>In [ ]</b><span>Python · Cell 1</span></div><textarea spellcheck="false"># ARUL AI — சொந்த மாடல் பயிற்சி
 # இந்த Notebook-ஐ Kaggle / Colab-ல் இயக்க .ipynb ஆக ஏற்றுமதி செய்யவும்.
@@ -45,4 +58,6 @@ document.getElementById("refreshRuntime").onclick=refreshRuntime;
 document.getElementById("startTraining").onclick=async()=>{try{const payload={steps:Number(document.getElementById("trainSteps").value),batch_size:Number(document.getElementById("batchSize").value),seq_len:Number(document.getElementById("seqLen").value),tokenizer_vocab_size:Number(document.getElementById("vocabSize").value),save_every:25,learning_rate:0.0003};const d=await api("/v1/training/start",{method:"POST",body:JSON.stringify(payload)});runtimeOutput.textContent=JSON.stringify(d,null,2);await refreshRuntime();}catch(e){showApiError(e)}};
 document.getElementById("stopTraining").onclick=async()=>{try{const d=await api("/v1/training/stop",{method:"POST"});runtimeOutput.textContent=JSON.stringify(d,null,2);await refreshRuntime();}catch(e){showApiError(e)}};
 document.getElementById("loadVersions").onclick=async()=>{try{const d=await api("/v1/training/versions");document.getElementById("versionList").textContent=d.versions.length?d.versions.map(v=>v.name+" · "+(v.size_bytes/1048576).toFixed(2)+" MB").join("\n"):"இன்னும் checkpoint இல்லை.";}catch(e){showApiError(e)}};
+document.getElementById("runEval").onclick=async()=>{const out=document.getElementById("evalOutput"),meta=document.getElementById("evalMeta");try{out.textContent="ARUL பதில் உருவாக்குகிறது…";const d=await api("/v1/model/generate",{method:"POST",body:JSON.stringify({prompt:document.getElementById("evalPrompt").value,max_new_tokens:Number(document.getElementById("evalTokens").value),temperature:Number(document.getElementById("evalTemp").value),top_k:Number(document.getElementById("evalTopK").value)})});out.textContent=d.text;meta.textContent="Checkpoint: "+d.checkpoint+" · Step: "+d.step+" · Device: "+d.device+" · Validation loss: "+(d.validation_loss??"இன்னும் இல்லை");}catch(e){out.textContent=e.message;}};
+document.getElementById("refreshMetrics").onclick=async()=>{try{const d=await api("/v1/training/status");const m=d.training_metrics;document.getElementById("evalMeta").textContent=m?"Step: "+m.step+" · Validation loss: "+m.validation_loss+" · Split: "+Math.round((m.validation_fraction||0.1)*100)+"% · Device: "+m.device:(d.checkpoint_present?"Checkpoint உள்ளது; metrics file இல்லை.":"பயிற்சி checkpoint இன்னும் இல்லை.");runtimeOutput.textContent=JSON.stringify(d,null,2);}catch(e){showApiError(e)}};
 </script></body></html>
