@@ -37,3 +37,10 @@ Cloud Lab now has an authenticated console for a separately hosted ARUL Runtime 
 6. Enter the HTTPS runtime URL and token in Cloud Lab. The token is kept in session storage only.
 
 The runtime uses the host device; it does not attach a Kaggle/Colab GPU automatically. For Kaggle/Colab, launch the notebook in the provider UI and save checkpoints to persistent storage.
+
+
+## Phase 3 — held-out validation and safe model versioning
+
+The trainer now splits the raw corpus into training and validation portions before fitting the tokenizer. The default split is 90% training and 10% validation; validation text is not used to learn tokenizer merges or update model weights. Each checkpoint records a validation loss estimated over ten random validation batches, and the runtime writes this generation to `models/arul-tiny-v2` so the earlier `models/arul-tiny` output is not overwritten.
+
+Use a corpus large enough that both splits contain at least `seq_len + 2` tokens. The reported validation loss is an estimate from sampled batches, not a guarantee of conversational quality. Keep a separate final test set for model-selection decisions once the corpus grows.
