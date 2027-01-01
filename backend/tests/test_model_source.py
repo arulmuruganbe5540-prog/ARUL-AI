@@ -30,6 +30,13 @@ class ModelSourceTests(unittest.TestCase):
             source.index("nn.init.normal_(self.token.weight"),
         )
 
+    def test_checkpoints_are_bound_to_training_corpus_hash(self):
+        source = MODEL_SOURCE.read_text(encoding="utf-8")
+        self.assertIn('corpus_sha256 = hashlib.sha256(text.encode("utf-8")).hexdigest()', source)
+        self.assertIn('and state.get("corpus_sha256") == corpus_sha256', source)
+        self.assertIn('and previous_metrics.get("corpus_sha256") == corpus_sha256', source)
+        self.assertIn('"corpus_sha256": corpus_sha256', source)
+
 
 if __name__ == "__main__":
     unittest.main()
