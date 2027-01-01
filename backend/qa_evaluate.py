@@ -10,22 +10,12 @@ import hashlib
 import json
 from pathlib import Path
 
-import torch
-
-try:
-    from .evaluate import load_checkpoint
-    from .qa_metrics import normalize, token_f1
-    from .tokenizer import ARULTokenizer
-    from .train_from_scratch import TinyARULTransformer
-except ImportError:
-    from evaluate import load_checkpoint
-    from qa_metrics import normalize, token_f1
-    from tokenizer import ARULTokenizer
-    from train_from_scratch import TinyARULTransformer
+from .qa_metrics import normalize, token_f1
 
 
-@torch.inference_mode()
 def greedy_generate(model, tokenizer, question: str, max_new_tokens: int, device: str) -> str:
+    import torch
+
     prompt = "<|user|>\n" + question.strip() + "\n<|assistant|>\n"
     ids = tokenizer.encode(prompt)
     initial_length = len(ids)
@@ -80,6 +70,17 @@ def read_test_records(path: Path) -> list[dict]:
 
 
 def main() -> None:
+    import torch
+
+    try:
+        from .evaluate import load_checkpoint
+        from .tokenizer import ARULTokenizer
+        from .train_from_scratch import TinyARULTransformer
+    except ImportError:
+        from evaluate import load_checkpoint
+        from tokenizer import ARULTokenizer
+        from train_from_scratch import TinyARULTransformer
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", required=True, help="Separate held-out UTF-8 JSONL test set.")
     parser.add_argument("--checkpoint", default="models/arul-tiny-v2/best.pt")
