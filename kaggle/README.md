@@ -1,0 +1,50 @@
+# ARUL AI — Kaggle CLI connection
+
+This folder is prepared for Kaggle's official CLI. It does **not** contain Kaggle credentials and does not start a GPU run automatically.
+
+## Files
+
+- `ARUL_AI_Kaggle_Import.ipynb`: notebook source prepared from the ARUL Kaggle starter.
+- `kernel-metadata.json`: private metadata for the existing notebook URL slug `msarulmurugan/notebookd775482817`.
+- GPU is deliberately disabled in metadata. Enable it in Kaggle only after checking that your account has free GPU availability.
+
+## Safe setup (on a computer or terminal)
+
+1. Install the official CLI: `pip install kaggle`.
+2. Authenticate locally using `kaggle auth login`, or use Kaggle's official token setup. Never paste an API token into this repository, notebook cells, chat, or a public file.
+3. Clone this repository and enter the `kaggle/` folder.
+4. First synchronize the notebook without running it:
+
+   ```bash
+   kaggle kernels push -p . --no-run
+   ```
+
+5. Open the notebook in Kaggle, confirm it is still private, attach only your rights-cleared Tamil corpus, and inspect the accelerator setting.
+6. Start a run only when you explicitly choose to spend the available free GPU quota:
+
+   ```bash
+   kaggle kernels push -p .
+   ```
+
+7. Check status and download outputs:
+
+   ```bash
+   kaggle kernels status msarulmurugan/notebookd775482817
+   kaggle kernels output msarulmurugan/notebookd775482817 -p ./arul-output
+   ```
+
+## Phone-only workflow
+
+If you are using only the Kaggle Android website/app, open the existing notebook directly:
+
+https://www.kaggle.com/code/msarulmurugan/notebookd775482817/edit
+
+The CLI path above is optional; do not create or share API tokens just to follow the browser workflow. In Kaggle, check Settings / Session options for GPU availability. If GPU is unavailable or disabled for the account, use CPU for a tiny smoke test only and wait for free GPU availability.
+
+## Important limits
+
+- Kaggle CLI can create/update a notebook version and run it; it does not provide a permanent interactive GPU server for the ARUL Cloud Lab.
+- Notebook execution is a batch/session workload. A stable always-on API endpoint is not provided by this setup.
+- A Kaggle run may consume quota and may be unavailable due to account eligibility, quota, or platform capacity.
+- This workflow never bypasses Kaggle limits and does not start a paid resource.
+- The notebook must receive a legal, permission-cleared corpus before training. No external pretrained model or AI API is used by ARUL's trainer.
