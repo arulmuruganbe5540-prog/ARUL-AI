@@ -3,12 +3,13 @@ import unittest
 
 try:
     import torch
+    from backend.generate import sample_next
 except ModuleNotFoundError:
-    raise unittest.SkipTest("PyTorch is not installed in the lightweight CI environment.")
+    torch = None
+    sample_next = None
 
-from backend.generate import sample_next
 
-
+@unittest.skipIf(torch is None, "PyTorch is not installed in the lightweight CI environment.")
 class GenerationHelperTests(unittest.TestCase):
     def test_sampling_returns_valid_token_id(self):
         logits = torch.tensor([0.0, 1.0, 2.0, 3.0])
