@@ -59,7 +59,15 @@ def greedy_generate(model, tokenizer, question: str, max_new_tokens: int, device
         ids.append(next_id)
         if next_id == tokenizer.special_token_ids["<|user|>"]:
             break
-    generated = tokenizer.decode(ids[initial_length:])
+    # Generation may stop in the middle of a multi-byte UTF-8 character.
+    # Drop only incomplete trailing token(s), rather than failing the report.
+    generated = ""
+    for end in range(len(ids), initial_length, -1):
+        try:
+            generated = tokenizer.decode(ids[initial_length:end])
+            break
+        except ValueError:
+            continue
     return generated.split("<|user|>", 1)[0].strip()
 
 
