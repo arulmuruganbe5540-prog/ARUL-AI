@@ -8,7 +8,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import re
 from pathlib import Path
 
 import torch
@@ -68,7 +67,13 @@ def read_test_records(path: Path) -> list[dict]:
             raise ValueError(f"Line {line_number}: question is missing.")
         if not isinstance(answer, str) or not answer.strip():
             raise ValueError(f"Line {line_number}: expected_answer is missing.")
-        records.append({"question": question.strip(), "expected_answer": answer.strip()})
+        question, answer = question.strip(), answer.strip()
+        if any(marker in question or marker in answer
+               for marker in ("<|user|>", "<|assistant|>")):
+            raise ValueError(
+                f"Line {line_number}: question/expected_answer must not contain reserved ARUL role markers."
+            )
+        records.append({"question": question, "expected_answer": answer})
     if not records:
         raise ValueError("No test questions found.")
     return records
