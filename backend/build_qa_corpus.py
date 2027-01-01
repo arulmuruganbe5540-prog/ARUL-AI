@@ -45,7 +45,9 @@ def build_records(input_path: Path) -> tuple[str, list[dict], int]:
         if any("\x00" in value for value in values.values()):
             raise ValueError(f"Line {line_number}: NUL characters are not allowed.")
         try:
-            date.fromisoformat(values["collected_on"])
+            parsed_date = date.fromisoformat(values["collected_on"])
+            if parsed_date.isoformat() != values["collected_on"]:
+                raise ValueError("Date must use the exact YYYY-MM-DD format.")
         except ValueError as exc:
             raise ValueError(f"Line {line_number}: collected_on must be YYYY-MM-DD.") from exc
         forbidden_placeholders = ("replace with", "yyyy-mm-dd", "todo", "unknown", "not sure")
@@ -105,7 +107,7 @@ def main() -> int:
                              encoding="utf-8")
     print(f"Q&A corpus created: {args.output}")
     print(f"Manifest created: {args.manifest}")
-    print(f"Unique Q&A records: {len(sources) and sum(s['records'] for s in sources)}")
+    print(f"Unique Q&A records: {sum(source['records'] for source in sources)}")
     print(f"Duplicate Q&A records skipped: {duplicates}")
     print("Reminder: this records the permission you entered; it does not verify legal rights or answer accuracy.")
     return 0
