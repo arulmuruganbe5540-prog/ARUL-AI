@@ -49,6 +49,8 @@ class KaggleNotebookTests(unittest.TestCase):
         self.assertIn('TRAINING_MODE == "full" and not torch.cuda.is_available()', source)
 
         self.assertIn("tamil_qa_corpus.txt", source)
+        self.assertIn("tamil_qa.jsonl", source)
+        self.assertIn("backend/build_qa_corpus.py", source)
         self.assertIn("Path('/kaggle/input')", source)
         self.assertEqual(source.count("subprocess.Popen"), 1)
 
