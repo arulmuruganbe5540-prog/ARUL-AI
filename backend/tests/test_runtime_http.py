@@ -28,6 +28,19 @@ class RuntimeHttpTests(unittest.TestCase):
         response = self.client.get("/v1/training/status")
         self.assertEqual(response.status_code, 401)
 
+    def test_status_rejects_wrong_bearer_token(self):
+        response = self.client.get(
+            "/v1/training/status", headers={"Authorization": "Bearer wrong-secret"}
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_status_accepts_correct_bearer_token(self):
+        with patch.object(runtime_api, "_torch_runtime", return_value=None):
+            response = self.client.get(
+                "/v1/training/status", headers={"Authorization": "Bearer test-secret"}
+            )
+        self.assertEqual(response.status_code, 200)
+
     def test_quality_endpoint_requires_token_and_returns_report(self):
         with patch.object(runtime_api, "inspect_corpus", return_value={
             "status": "review", "can_train": False, "errors": [], "warnings": ["Check sources."]
