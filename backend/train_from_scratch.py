@@ -97,6 +97,7 @@ def main():
     text = data_path.read_text(encoding="utf-8")
     if not text:
         raise SystemExit("Training corpus is empty.")
+    corpus_sha256 = hashlib.sha256(text.encode("utf-8")).hexdigest()
 
     # Split the raw corpus before tokenizer training to avoid fitting tokenizer
     # merges on validation text. Prefer a line boundary to avoid cutting UTF-8
@@ -157,7 +158,8 @@ def main():
     if checkpoint.exists():
         state = torch.load(checkpoint, map_location=device)
         if (state.get("config") == config
-                and state.get("tokenizer_sha256") == tokenizer_hash):
+                and state.get("tokenizer_sha256") == tokenizer_hash
+                and state.get("corpus_sha256") == corpus_sha256):
             model.load_state_dict(state["model"])
             optimizer.load_state_dict(state["optimizer"])
             start_step = int(state.get("step", 0))
@@ -186,7 +188,10 @@ def main():
     if (out_dir / "training.json").is_file():
         try:
             previous_metrics = json.loads((out_dir / "training.json").read_text(encoding="utf-8"))
-            if best_path.is_file() and previous_metrics.get("tokenizer_sha256") == tokenizer_hash and previous_metrics.get("config") == config:
+            if (best_path.is_file()
+                    and previous_metrics.get("tokenizer_sha256") == tokenizer_hash
+                    and previous_metrics.get("corpus_sha256") == corpus_sha256
+                    and previous_metrics.get("config") == config):
                 best_validation_loss = float(previous_metrics.get("best_validation_loss", "inf"))
         except (ValueError, TypeError, OSError):
             pass
@@ -198,6 +203,7 @@ def main():
             "step": step,
             "config": config,
             "tokenizer_sha256": tokenizer_hash,
+            "corpus_sha256": corpus_sha256,
             "tokenizer_file": str(tokenizer_path),
             "validation_loss": val_loss,
             "model": model.state_dict(),
@@ -214,6 +220,7 @@ def main():
                 "config": config,
                 "tokenizer": str(tokenizer_path),
                 "tokenizer_sha256": tokenizer_hash,
+                "corpus_sha256": corpus_sha256,
                 "validation_loss": val_loss,
                 "validation_fraction": args.validation_fraction,
                 "eval_batches": args.eval_batches,
