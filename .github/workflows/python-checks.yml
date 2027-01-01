@@ -23,9 +23,13 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-runtime.txt
+      - name: Install runtime dependencies
+        run: python -m pip install -r requirements-runtime.txt
       - name: Compile Python source
         run: |
-          python -m py_compile backend/tokenizer.py backend/train_from_scratch.py backend/generate.py backend/evaluate.py backend/data_quality.py backend/runtime_api.py backend/tests/test_data_quality.py backend/validate_corpus.py backend/build_corpus.py notebooks/ARUL_AI_Starter_Training.py
+          python -m py_compile backend/tokenizer.py backend/train_from_scratch.py backend/generate.py backend/evaluate.py backend/data_quality.py backend/runtime_api.py backend/tests/test_data_quality.py backend/tests/test_runtime_preflight.py backend/validate_corpus.py backend/build_corpus.py notebooks/ARUL_AI_Starter_Training.py
       - name: Run tokenizer tests
         run: |
-          python -m unittest backend.tests.test_tokenizer backend.tests.test_data_quality -v
+          python -m unittest backend.tests.test_tokenizer backend.tests.test_data_quality backend.tests.test_runtime_preflight -v
