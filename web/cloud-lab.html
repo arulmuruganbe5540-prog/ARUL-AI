@@ -24,6 +24,16 @@
 <div class="grid" id="kaggleReportSummary" style="margin-top:12px"><div class="tiny">இது உங்கள் browser-லேயே வாசிக்கப்படும்; எந்தக் கோப்பும் server-க்கு upload செய்யப்படாது.</div></div>
 <pre id="kaggleReportOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1422;padding:12px;border-radius:8px;min-height:60px">Kaggle அறிக்கையைத் தேர்வு செய்யவும்.</pre>
 <p class="tiny">இந்த அறிக்கை கடைசியாக முடிந்த run-ன் snapshot மட்டுமே; இயங்கிக்கொண்டிருக்கும் Kaggle session-ஐ நேரடியாகப் பார்க்காது. Loss என்பது next-token metric மட்டுமே.</p></div>
+<div class="panel" id="qa-runtime-evaluation">
+<div class="titlebar"><div><b>Runtime வழியாக Q&A சோதனை</b><div class="tiny">தனியாக வைத்துள்ள UTF-8 JSONL test set-ஐ ARUL checkpoint-ல் இயக்கவும் (அதிகபட்சம் 100 கேள்விகள்)</div></div><span class="status" id="qaRuntimeState">தயார்</span></div>
+<label style="display:block;margin-top:12px">Q&A Test JSONL<input id="qaRuntimeFile" type="file" accept=".jsonl,.txt,application/json" style="display:block;width:100%;margin-top:8px"></label>
+<div class="toolbar"><button class="btn primary" id="runQAEvaluation">ARUL-ல் மதிப்பீடு செய்</button></div>
+<div class="tiny">ஒவ்வொரு வரியும் {"question":"...","expected_answer":"..."} வடிவிலான JSON ஆக இருக்க வேண்டும். கேள்விகள்/பதில்கள் பயிற்சித் தரவிலிருந்து தனியாக இருக்க வேண்டும்.</div>
+<div class="grid" id="qaRuntimeSummary" style="margin-top:12px"></div>
+<div id="qaRuntimeCases"></div>
+<pre id="qaRuntimeOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1422;padding:12px;border-radius:8px;min-height:60px">Runtime இணைத்துப் பிறகு தனி JSONL test file தேர்வு செய்யவும்.</pre>
+<p class="tiny">மதிப்பீடு இணைக்கப்பட்ட Runtime-ல் உள்ள ARUL checkpoint-ஐ மட்டுமே பயன்படுத்தும். Token F1 சொல் ஒற்றுமை அளவீடு; மனித சரிபார்ப்பு அவசியம்.</p>
+</div>
 <div class="panel" id="qa-evaluation-report">
 <div class="titlebar"><div><b>கேள்வி–பதில் மதிப்பீட்டு அறிக்கை</b><div class="tiny">backend/qa_evaluate.py உருவாக்கும் arul_qa_evaluation.json கோப்பைத் தேர்வு செய்யவும்</div></div><span class="status" id="qaReportState">அறிக்கை இல்லை</span></div>
 <label style="display:block;margin-top:12px">ARUL Q&A Evaluation JSON<input id="qaReportFile" type="file" accept=".json,application/json" style="display:block;width:100%;margin-top:8px"></label>
@@ -156,4 +166,28 @@ qaReportFile.addEventListener("change",async()=>{
   output.textContent=JSON.stringify({test_file_sha256:report.test_file_sha256,tokenizer_sha256:report.tokenizer_sha256,limitations:report.limitations},null,2);
  }catch(e){state.textContent="அறிக்கை பிழை";summary.replaceChildren();cases.replaceChildren();output.textContent=e.message;}
 });
+
+document.getElementById("runQAEvaluation").onclick=async()=>{
+ const file=document.getElementById("qaRuntimeFile").files&&document.getElementById("qaRuntimeFile").files[0];
+ const state=document.getElementById("qaRuntimeState"),summary=document.getElementById("qaRuntimeSummary");
+ const cases=document.getElementById("qaRuntimeCases"),output=document.getElementById("qaRuntimeOutput");
+ try{
+  if(!file)throw new Error("முதலில் JSONL test file தேர்வு செய்யவும்.");
+  if(file.size>256*1024)throw new Error("Test file 256 KB-க்கு குறைவாக இருக்க வேண்டும்.");
+  const lines=(await file.text()).split(/\\r?\\n/).filter(x=>x.trim());
+  if(!lines.length||lines.length>100)throw new Error("1 முதல் 100 கேள்விகள் வரை இருக்க வேண்டும்.");
+  const records=lines.map((line,i)=>{let item;try{item=JSON.parse(line)}catch(e){throw new Error("வரி "+(i+1)+": JSON தவறு.")}if(!item||typeof item.question!=="string"||!item.question.trim()||typeof item.expected_answer!=="string"||!item.expected_answer.trim())throw new Error("வரி "+(i+1)+": question / expected_answer தேவை.");return {question:item.question,expected_answer:item.expected_answer};});
+  state.textContent="ARUL மதிப்பீடு செய்கிறது…";output.textContent="Checkpoint ஏற்றி பதில்களைச் சோதிக்கிறது…";summary.replaceChildren();cases.replaceChildren();
+  const report=await api("/v1/model/evaluate",{method:"POST",body:JSON.stringify({records,max_new_tokens:96})});
+  for(const [label,value] of [["கேள்விகள்",report.cases],["Exact Match",Math.round(report.exact_match_rate*100)+"%"],["Token F1",Math.round(report.mean_token_f1*100)+"%"],["Training Step",report.checkpoint_step??"—"],["சாதனம்",report.device]]){
+   const card=document.createElement("div"),b=document.createElement("b"),v=document.createElement("div");b.textContent=label;v.className="tiny";v.textContent=String(value);card.append(b,v);summary.append(card);
+  }
+  for(const item of report.results){
+   const card=document.createElement("div");card.className="panel";
+   for(const textValue of ["கேள்வி "+item.case+": "+item.question,"எதிர்பார்த்த பதில்: "+item.expected_answer,"ARUL பதில்: "+(item.prediction||"(வெற்று பதில்)"),"Exact Match: "+(item.exact_match?"ஆம்":"இல்லை")+" · Token F1: "+(item.token_f1*100).toFixed(1)+"%"]){const p=document.createElement("p");p.textContent=textValue;card.append(p);}
+   cases.append(card);
+  }
+  state.textContent="மதிப்பீடு முடிந்தது";output.textContent=JSON.stringify({checkpoint:report.checkpoint,test_file_sha256:report.test_file_sha256,tokenizer_sha256:report.tokenizer_sha256,limitations:report.limitations},null,2);
+ }catch(e){state.textContent="சோதனை தோல்வி";output.textContent=e.message;}
+};
 </script></body></html>
