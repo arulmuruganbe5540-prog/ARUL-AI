@@ -23,6 +23,30 @@ class TokenizerTests(unittest.TestCase):
         self.assertEqual(loaded.encode(sample), tokenizer.encode(sample))
         self.assertEqual(loaded.decode(loaded.encode(sample)), sample)
 
+    def test_chat_markers_are_dedicated_tokens(self):
+        tokenizer = ARULTokenizer.train("<|user|> வணக்கம்\n<|assistant|> வணக்கம்\n", 280, 1)
+        encoded = tokenizer.encode("<|user|> வணக்கம்<|assistant|>வணக்கம்")
+        self.assertIn(tokenizer.special_token_ids["<|user|>"], encoded)
+        self.assertIn(tokenizer.special_token_ids["<|assistant|>"], encoded)
+        self.assertEqual(tokenizer.decode(encoded), "<|user|> வணக்கம்<|assistant|>வணக்கம்")
+        self.assertEqual(tokenizer.vocab_size, len(tokenizer.tokens) + 2)
+
+    def test_special_tokens_survive_save_load(self):
+        tokenizer = ARULTokenizer.train("<|user|> கேள்வி\n<|assistant|> பதில்", 270, 1)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "tokenizer.json"
+            tokenizer.save(path)
+            loaded = ARULTokenizer.load(path)
+        sample = "<|user|> கேள்வி<|assistant|> பதில்"
+        self.assertEqual(loaded.decode(loaded.encode(sample)), sample)
+        self.assertEqual(loaded.special_token_ids, tokenizer.special_token_ids)
+
+    def test_rejects_out_of_range_ids(self):
+        tokenizer = ARULTokenizer.train("தமிழ்", 256)
+        for token_id in (-1, tokenizer.vocab_size):
+            with self.assertRaises(ValueError):
+                tokenizer.decode([token_id])
+
     def test_empty_text(self):
         tokenizer = ARULTokenizer.train("", 256)
         self.assertEqual(tokenizer.encode(""), [])
