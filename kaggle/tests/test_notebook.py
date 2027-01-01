@@ -33,15 +33,20 @@ class KaggleNotebookTests(unittest.TestCase):
         for marker in (
             "arul_run_status.json",
             "arul_training.log",
-            "'status':'running'",
-            "'status':'completed'",
-            "'status':'failed'",
             "arul_run_report.json",
             "arul_run_artifacts",
             "training_metrics",
             "corpus",
         ):
             self.assertIn(marker, source)
+
+        # Permit either compact or conventional Python dictionary spacing.
+        self.assertRegex(source, r"""['"]status['"]\\s*:\\s*['"]running['"]""")
+        self.assertRegex(source, r"""['"]status['"]\\s*:\\s*['"]completed['"]""")
+        self.assertRegex(source, r"""['"]status['"]\\s*:\\s*['"]failed['"]""")
+        self.assertIn('TRAINING_MODE = "full"', source)
+        self.assertIn("TRAINING_STEPS = 5000", source)
+        self.assertIn('TRAINING_MODE == "full" and not torch.cuda.is_available()', source)
 
         self.assertIn("tamil_qa_corpus.txt", source)
         self.assertIn("Path('/kaggle/input')", source)
