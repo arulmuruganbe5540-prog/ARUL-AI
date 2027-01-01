@@ -37,6 +37,9 @@ class TinyARULTransformer(nn.Module):
         self.norm = nn.LayerNorm(width)
         self.output = nn.Linear(width, vocab_size, bias=False)
         self.output.weight = self.token.weight
+        # Stable small initialization for the tied token/output embedding and positions.
+        nn.init.normal_(self.token.weight, mean=0.0, std=0.02)
+        nn.init.normal_(self.position.weight, mean=0.0, std=0.02)
         self.seq_len = seq_len
 
     def forward(self, x):
