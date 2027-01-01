@@ -18,6 +18,12 @@
 <div class="toolbar" style="margin:12px 0"><button class="btn primary" id="startTraining">பயிற்சியைத் தொடங்கு</button><button class="btn" id="stopTraining">நிறுத்து</button><button class="btn" id="loadVersions">Model Versions</button></div>
 <pre id="runtimeOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1422;padding:12px;border-radius:8px;color:#cfe5e0;min-height:54px">Runtime இணைக்கப்பட்ட பிறகு நிலை இங்கே தெரியும்.</pre><div id="versionList" class="tiny"></div>
 <p class="tiny">HTTPS மற்றும் வலுவான token அவசியம். Token இந்த tab-இன் session-இல் மட்டுமே சேமிக்கப்படும். GPU தானாகக் கிடைக்காது; Runtime இயங்கும் கணினியின் CPU/GPU மட்டுமே பயன்படும்.</p></div>
+<div class="panel" id="kaggle-report">
+<div class="titlebar"><div><b>Kaggle பயிற்சி அறிக்கை</b><div class="tiny">Kaggle-ல் Run முடிந்தபின் arul_run_report.json கோப்பைத் தேர்வு செய்து முடிவுகளை இங்கே பார்க்கலாம்</div></div><span class="status" id="kaggleReportState">அறிக்கை இல்லை</span></div>
+<label style="display:block;margin-top:12px">ARUL Run Report JSON<input id="kaggleReportFile" type="file" accept=".json,application/json" style="display:block;width:100%;margin-top:8px"></label>
+<div class="grid" id="kaggleReportSummary" style="margin-top:12px"><div class="tiny">இது உங்கள் browser-லேயே வாசிக்கப்படும்; எந்தக் கோப்பும் server-க்கு upload செய்யப்படாது.</div></div>
+<pre id="kaggleReportOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1422;padding:12px;border-radius:8px;min-height:60px">Kaggle அறிக்கையைத் தேர்வு செய்யவும்.</pre>
+<p class="tiny">இந்த அறிக்கை கடைசியாக முடிந்த run-ன் snapshot மட்டுமே; இயங்கிக்கொண்டிருக்கும் Kaggle session-ஐ நேரடியாகப் பார்க்காது. Loss என்பது next-token metric மட்டுமே.</p></div>
 <div class="panel" id="data-quality">
 <div class="titlebar"><div><b>Training Data Quality Manager</b><div class="tiny">பயிற்சிக்கு முன் தமிழ் தரவு, நகல்கள், தனியுரிமை அபாயங்கள், Manifest ஆகியவற்றைச் சரிபார்க்கவும்</div></div><span class="status" id="dataQualityState">சோதிக்கப்படவில்லை</span></div>
 <div class="toolbar"><button class="btn primary" id="scanDataQuality">தரவை ஆய்வு செய்</button></div>
@@ -69,4 +75,37 @@ document.getElementById("stopTraining").onclick=async()=>{try{const d=await api(
 document.getElementById("loadVersions").onclick=async()=>{try{const d=await api("/v1/training/versions");document.getElementById("versionList").textContent=d.versions.length?d.versions.map(v=>v.name+" · "+(v.size_bytes/1048576).toFixed(2)+" MB").join("\n"):"இன்னும் checkpoint இல்லை.";}catch(e){showApiError(e)}};
 document.getElementById("runEval").onclick=async()=>{const out=document.getElementById("evalOutput"),meta=document.getElementById("evalMeta");try{out.textContent="ARUL பதில் உருவாக்குகிறது…";const d=await api("/v1/model/generate",{method:"POST",body:JSON.stringify({prompt:document.getElementById("evalPrompt").value,max_new_tokens:Number(document.getElementById("evalTokens").value),temperature:Number(document.getElementById("evalTemp").value),top_k:Number(document.getElementById("evalTopK").value)})});out.textContent=d.text;meta.textContent="Checkpoint: "+d.checkpoint+" · Step: "+d.step+" · Device: "+d.device+" · Validation loss: "+(d.validation_loss??"இன்னும் இல்லை");}catch(e){out.textContent=e.message;}};
 document.getElementById("refreshMetrics").onclick=async()=>{try{const d=await api("/v1/training/status");const m=d.training_metrics;document.getElementById("evalMeta").textContent=m?"Step: "+m.step+" · Validation loss: "+m.validation_loss+" · Split: "+Math.round((m.validation_fraction||0.1)*100)+"% · Device: "+m.device:(d.checkpoint_present?"Checkpoint உள்ளது; metrics file இல்லை.":"பயிற்சி checkpoint இன்னும் இல்லை.");runtimeOutput.textContent=JSON.stringify(d,null,2);}catch(e){showApiError(e)}};
+
+const kaggleReportFile=document.getElementById("kaggleReportFile");
+kaggleReportFile.addEventListener("change",async()=>{
+ const state=document.getElementById("kaggleReportState");
+ const summary=document.getElementById("kaggleReportSummary");
+ const output=document.getElementById("kaggleReportOutput");
+ const file=kaggleReportFile.files&&kaggleReportFile.files[0];
+ if(!file)return;
+ try{
+  if(file.size>2*1024*1024)throw new Error("JSON அறிக்கை 2 MB-க்கு குறைவாக இருக்க வேண்டும்.");
+  const report=JSON.parse(await file.text());
+  if(report.project!=="ARUL AI"||!report.run_status)throw new Error("இது சரியான ARUL AI Run Report அல்ல.");
+  const run=report.run_status,metrics=report.training_metrics||{};
+  const items=[
+   ["நிலை",run.status||"தெரியவில்லை"],
+   ["Step",String(run.step??metrics.step??"—")],
+   ["Validation loss",String(metrics.validation_loss??"—")],
+   ["Best validation loss",String(metrics.best_validation_loss??"—")],
+   ["GPU",report.gpu||run.gpu||"CPU / GPU தகவல் இல்லை"],
+   ["சாதனம்",metrics.device||run.device||"—"],
+   ["Checkpoint files",String((report.artifacts||[]).filter(x=>/\\.pt$/.test(x.name||"")).length)]
+  ];
+  summary.replaceChildren();
+  for(const [label,value] of items){
+   const card=document.createElement("div");
+   const strong=document.createElement("b");strong.textContent=label;
+   const detail=document.createElement("div");detail.className="tiny";detail.textContent=value;
+   card.append(strong,detail);summary.append(card);
+  }
+  state.textContent="அறிக்கை வாசிக்கப்பட்டது";
+  output.textContent=JSON.stringify(report,null,2);
+ }catch(e){state.textContent="அறிக்கை பிழை";summary.textContent="";output.textContent=e.message;}
+});
 </script></body></html>
