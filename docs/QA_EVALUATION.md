@@ -12,6 +12,8 @@ One UTF-8 JSON object per line:
 
 Keep these questions and answers out of both training and validation data. Do not include private or confidential information.
 
+For the Kaggle notebook, name the separate file `tamil_qa_test.jsonl` and attach it as an input alongside the training corpus. The notebook detects this exact filename and writes `arul_qa_evaluation.json` into the run artifacts. It never copies test records into the training corpus.
+
 ## Run
 
 ```bash
