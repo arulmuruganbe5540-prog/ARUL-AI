@@ -27,6 +27,12 @@ jobs:
           cache-dependency-path: requirements-runtime.txt
       - name: Install runtime dependencies
         run: python -m pip install -r requirements-runtime.txt
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check Cloud Lab frontend
+        run: node web/tests/cloud-lab.test.cjs
       - name: Compile Python source
         run: |
           python -m py_compile backend/tokenizer.py backend/train_from_scratch.py backend/generate.py backend/evaluate.py backend/data_quality.py backend/runtime_api.py backend/tests/test_data_quality.py backend/tests/test_runtime_preflight.py backend/validate_corpus.py backend/build_corpus.py notebooks/ARUL_AI_Starter_Training.py
