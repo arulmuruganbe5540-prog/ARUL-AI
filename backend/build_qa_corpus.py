@@ -40,6 +40,13 @@ def build_records(input_path: Path) -> tuple[str, list[dict], int]:
         if any(not isinstance(value, str) or not value.strip() for value in values.values()):
             raise ValueError(f"Line {line_number}: required text fields are missing or blank.")
         question, answer = values["question"].strip(), values["answer"].strip()
+        # Role markers are structural tokens in the tokenizer. Allowing them
+        # inside user content could forge extra turns and corrupt training.
+        reserved_markers = ("<|user|>", "<|assistant|>")
+        if any(marker in question or marker in answer for marker in reserved_markers):
+            raise ValueError(
+                f"Line {line_number}: question/answer must not contain reserved ARUL role markers."
+            )
         if len(question) < 3 or len(answer) < 3:
             raise ValueError(f"Line {line_number}: question and answer must each contain at least 3 characters.")
         if any("\x00" in value for value in values.values()):
