@@ -59,6 +59,21 @@ class BuildQACorpusTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "YYYY-MM-DD"):
                 build_records(path)
 
+    def test_rejects_unedited_template_placeholders(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "qa.jsonl"
+            record = {
+                "question": "[உண்மையான கேள்வியை இங்கே எழுதவும்]",
+                "answer": "[சரிபார்த்த சரியான பதிலை இங்கே எழுதவும்]",
+                "source_name": "[உள்ளடக்கத்தின் ஆசிரியர் அல்லது மூலம்]",
+                "origin": "[எங்கு/எப்படி உருவாக்கப்பட்டது]",
+                "license_or_permission": "[AI பயிற்சிக்கு அனுமதி அல்லது உரிமத்தின் சரியான விவரம்]",
+                "collected_on": "2027-01-01",
+            }
+            path.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "placeholder"):
+                build_records(path)
+
     def test_rejects_invalid_date(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "qa.jsonl"
