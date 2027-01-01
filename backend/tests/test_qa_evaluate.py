@@ -1,6 +1,6 @@
 import unittest
 
-from backend.qa_evaluate import normalize, token_f1
+from backend.qa_metrics import normalize, token_f1
 
 
 class QAEvaluationMetricTests(unittest.TestCase):
