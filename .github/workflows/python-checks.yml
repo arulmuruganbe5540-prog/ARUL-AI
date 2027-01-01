@@ -5,6 +5,7 @@ on:
     paths:
       - "backend/**"
       - "notebooks/**"
+      - "kaggle/**"
       - "web/**"
       - "docs/**"
       - "requirements-runtime.txt"
