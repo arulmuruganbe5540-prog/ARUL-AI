@@ -1,7 +1,10 @@
 """Tests for ARUL text generation sampling helpers."""
 import unittest
 
-import torch
+try:
+    import torch
+except ModuleNotFoundError:
+    raise unittest.SkipTest("PyTorch is not installed in the lightweight CI environment.")
 
 from backend.generate import sample_next
 
