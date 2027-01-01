@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 
 from backend.data_quality import inspect_corpus
 import hashlib
+import hmac
 import json
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,8 +79,9 @@ def _read_metrics():
 def require_token(authorization: Optional[str]) -> None:
     if not TOKEN:
         raise HTTPException(status_code=503, detail="Set ARUL_RUNTIME_TOKEN before using control endpoints.")
-    expected = "Bearer " + TOKEN
-    if authorization != expected:
+    expected = ("Bearer " + TOKEN).encode("utf-8")
+    supplied = authorization.encode("utf-8") if isinstance(authorization, str) else b""
+    if not hmac.compare_digest(supplied, expected):
         raise HTTPException(status_code=401, detail="Invalid runtime token.")
 
 
