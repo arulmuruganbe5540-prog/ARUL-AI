@@ -18,7 +18,8 @@ for (const route of [
   "/v1/training/start",
   "/v1/training/stop",
   "/v1/training/versions",
-  "/v1/model/generate",\n  "/v1/model/evaluate",
+  "/v1/model/generate",
+  "/v1/model/evaluate",
 ]) {
   assert.ok(scripts[0].includes(route), "Cloud Lab missing runtime route: " + route);
 }
