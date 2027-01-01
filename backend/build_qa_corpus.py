@@ -51,9 +51,14 @@ def build_records(input_path: Path) -> tuple[str, list[dict], int]:
         except ValueError as exc:
             raise ValueError(f"Line {line_number}: collected_on must be YYYY-MM-DD.") from exc
         forbidden_placeholders = ("replace with", "yyyy-mm-dd", "todo", "unknown", "not sure")
-        for key in ("source_name", "origin", "license_or_permission"):
-            if any(marker in values[key].lower() for marker in forbidden_placeholders):
-                raise ValueError(f"Line {line_number}: replace example/unknown {key} with truthful details.")
+        for key, value in values.items():
+            normalized = value.strip().lower()
+            if (normalized.startswith("[") and normalized.endswith("]")) or any(
+                marker in normalized for marker in forbidden_placeholders
+            ):
+                raise ValueError(
+                    f"Line {line_number}: replace example/placeholder {key} with real content."
+                )
 
         pair = (question, answer)
         if pair in seen:
