@@ -101,7 +101,9 @@ def main() -> None:
         raise SystemExit("Tokenizer fingerprint does not match checkpoint.")
 
     tokenizer = ARULTokenizer.load(tokenizer_path)
-    if len(tokenizer.tokens) != int(config["vocab_size"]):
+    # vocab_size includes the dedicated <|user|> and <|assistant|> IDs;
+    # len(tokenizer.tokens) counts only the byte-BPE token table.
+    if tokenizer.vocab_size != int(config["vocab_size"]):
         raise SystemExit("Tokenizer vocabulary size does not match checkpoint.")
     test_text = data_path.read_text(encoding="utf-8")
     if not test_text.strip():
