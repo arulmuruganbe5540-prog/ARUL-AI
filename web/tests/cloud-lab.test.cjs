@@ -22,4 +22,11 @@ for (const route of [
 ]) {
   assert.ok(scripts[0].includes(route), "Cloud Lab missing runtime route: " + route);
 }
-console.log("Cloud Lab inline JavaScript syntax, DOM IDs, and runtime routes: OK");
+
+for (const id of ["kaggle-report", "kaggleReportFile", "kaggleReportState", "kaggleReportSummary", "kaggleReportOutput"]) {
+  assert.ok(ids.has(id), "Missing Kaggle report viewer element: " + id);
+}
+assert.ok(scripts[0].includes('await file.text()'), "Kaggle report must be read locally in the browser");
+assert.ok(scripts[0].includes('report.project!=="ARUL AI"'), "Kaggle report must validate its project marker");
+
+console.log("Cloud Lab inline JavaScript syntax, DOM IDs, runtime routes, and local Kaggle report viewer: OK");
