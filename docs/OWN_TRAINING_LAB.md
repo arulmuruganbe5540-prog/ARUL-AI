@@ -29,10 +29,10 @@ Cloud Lab now has an authenticated console for a separately hosted ARUL Runtime 
 
 ### Runtime deployment
 
-1. Install requirements-runtime.txt and a PyTorch build suitable for the host.
+1. Install `requirements-runtime.txt`; it includes FastAPI, Uvicorn, Pydantic, and PyTorch. Choose a host-compatible Python version and verify the installed PyTorch build can use the host GPU if CUDA training is intended.
 2. Set a long random ARUL_RUNTIME_TOKEN secret.
 3. Set ARUL_ALLOWED_ORIGINS to the exact HTTPS origin serving ARUL Cloud Lab.
-4. Ensure data/tamil_corpus.txt exists and is rights-cleared.
+4. Ensure `data/tamil_corpus.txt` and `data/manifest.json` exist. The API blocks training unless the read-only data-readiness report passes its minimum checks. Manually verify all source permissions; automated checks cannot prove legal rights.
 5. Run uvicorn backend.runtime_api:app --host 0.0.0.0 --port 8000 behind an HTTPS reverse proxy. Never expose it without TLS and a strong token.
 6. Enter the HTTPS runtime URL and token in Cloud Lab. The token is kept in session storage only.
 
