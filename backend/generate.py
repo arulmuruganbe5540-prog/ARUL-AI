@@ -99,7 +99,7 @@ def main() -> None:
         raise SystemExit("Tokenizer fingerprint does not match this checkpoint.")
 
     tokenizer = ARULTokenizer.load(tokenizer_path)
-    if len(tokenizer.tokens) != int(config["vocab_size"]):
+    if tokenizer.vocab_size != int(config["vocab_size"]):
         raise SystemExit("Tokenizer vocabulary size does not match the checkpoint.")
 
     model = TinyARULTransformer(**config).to(device)
