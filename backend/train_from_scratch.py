@@ -139,12 +139,12 @@ def main():
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(
         f"ARUL from-scratch training | device={device} | "
-        f"tokenizer=byte-BPE | vocab={len(tokenizer.tokens)} | "
+        f"tokenizer=byte-BPE+special | vocab={tokenizer.vocab_size} | "
         f"train_tokens={len(ids)} | validation_tokens={len(validation_ids)}"
     )
 
     config = {
-        "vocab_size": len(tokenizer.tokens),
+        "vocab_size": tokenizer.vocab_size,
         "seq_len": args.seq_len,
         "width": 128,
         "heads": 4,
