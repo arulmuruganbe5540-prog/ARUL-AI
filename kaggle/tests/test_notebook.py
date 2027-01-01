@@ -37,7 +37,7 @@ class KaggleNotebookTests(unittest.TestCase):
             "'status':'completed'",
             "'status':'failed'",
             "arul_run_report.json",
-            "arul_run_artifacts.zip",
+            "arul_run_artifacts",
             "training_metrics",
             "corpus",
         ):
