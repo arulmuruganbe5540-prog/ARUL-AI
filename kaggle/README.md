@@ -8,6 +8,8 @@ This folder is prepared for Kaggle's official CLI. It does **not** contain Kaggl
 - `kernel-metadata.json`: private metadata for the existing notebook URL slug `msarulmurugan/notebookd775482817`.
 
 - Attach exactly one rights-cleared dataset file named `tamil_qa.jsonl`, `tamil_qa_corpus.txt`, or `tamil_corpus.txt`. The notebook automatically converts reviewed Q&A JSONL using `backend/build_qa_corpus.py`; it does not invent answers or fetch data.
+
+- Optionally attach a separate file named `tamil_qa_test.jsonl` with `question` and `expected_answer` fields. These questions and answers must not appear in training data. If attached, the notebook runs the held-out QA evaluator and includes its report in the output ZIP. If absent, only next-token training/validation metrics are reported.
 - Full training defaults to 5,000 steps, batch size 8, context length 256, width 256, 4 attention heads, 6 layers, and vocabulary size 1,024. This is the ARUL v15-sized scratch configuration, not a guarantee of model quality; use `TRAINING_MODE = "smoke"` for a short 20-step check.
 - GPU is deliberately disabled in metadata. Enable it in Kaggle only after checking that your account has free GPU availability.
 
