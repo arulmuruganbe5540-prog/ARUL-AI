@@ -25,37 +25,38 @@ except ImportError:
 
 
 @torch.inference_mode()
-def evaluate(model, ids: torch.Tensor, seq_len: int, batch_size: int,
-             eval_batches: int, device: str, seed: int) -> dict:
-    max_start = len(ids) - seq_len - 1
-    if max_start <= 0:
+def evaluate(model, ids: torch.Tensor, seq_len: int, device: str) -> dict:
+    """Measure every next-token target exactly once in deterministic order."""
+    if seq_len < 1:
+        raise ValueError("seq_len must be at least 1.")
+    if len(ids) < seq_len + 2:
         raise ValueError(
             f"Test corpus has {len(ids)} tokens; at least {seq_len + 2} are required."
         )
-    rng = torch.Generator(device="cpu")
-    rng.manual_seed(seed)
+
     total_loss = 0.0
     total_tokens = 0
     model.eval()
-    for _ in range(eval_batches):
-        starts = torch.randint(0, max_start, (batch_size,), generator=rng)
-        x = torch.stack([ids[i:i + seq_len] for i in starts]).to(device)
-        y = torch.stack([ids[i + 1:i + seq_len + 1] for i in starts]).to(device)
+    # Non-overlapping windows cover the full test stream without random
+    # resampling or silently reporting a metric from only a subset.
+    for start in range(0, len(ids) - 1, seq_len):
+        end = min(start + seq_len, len(ids) - 1)
+        x = ids[start:end].unsqueeze(0).to(device)
+        y = ids[start + 1:end + 1].unsqueeze(0).to(device)
         logits = model(x)
         loss = F.cross_entropy(
             logits.reshape(-1, logits.size(-1)), y.reshape(-1), reduction="sum"
         )
         total_loss += float(loss.item())
         total_tokens += int(y.numel())
+
     average_loss = total_loss / total_tokens
     return {
         "test_loss": average_loss,
         "test_perplexity": math.exp(min(average_loss, 20)),
         "evaluated_tokens": total_tokens,
-        "eval_batches": eval_batches,
-        "seed": seed,
+        "evaluation": "complete deterministic next-token pass",
     }
-
 
 def main() -> None:
     parser = argparse.ArgumentParser(
@@ -66,16 +67,11 @@ def main() -> None:
     parser.add_argument("--checkpoint", default="models/arul-tiny-v2/best.pt")
     parser.add_argument("--tokenizer", default=None,
                         help="Defaults to tokenizer.json beside the checkpoint.")
-    parser.add_argument("--batch-size", type=int, default=8)
-    parser.add_argument("--eval-batches", type=int, default=50)
-    parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     parser.add_argument("--output", default=None,
                         help="Optional JSON report path.")
     args = parser.parse_args()
 
-    if args.batch_size < 1 or args.eval_batches < 1:
-        raise SystemExit("--batch-size and --eval-batches must be positive.")
     data_path = Path(args.data)
     checkpoint_path = Path(args.checkpoint)
     if not data_path.is_file():
@@ -114,8 +110,7 @@ def main() -> None:
     model.load_state_dict(state["model"])
     model.eval()
     metrics = evaluate(
-        model, test_ids, int(config["seq_len"]), args.batch_size,
-        args.eval_batches, device, args.seed
+        model, test_ids, int(config["seq_len"]), device
     )
     report = {
         "checkpoint": str(checkpoint_path),
