@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import shutil
 from pathlib import Path
 
@@ -166,8 +167,8 @@ def main():
             print(f"Resuming from step {start_step}")
         else:
             print(
-                "Existing checkpoint uses a different tokenizer/config; "
-                "starting fresh to avoid corrupt token mappings."
+                "Existing checkpoint does not match this corpus, tokenizer, or config; "
+                "starting fresh to avoid mixing incompatible training states."
             )
 
     @torch.inference_mode()
@@ -196,9 +197,15 @@ def main():
         except (ValueError, TypeError, OSError):
             pass
 
+    def atomic_copy(source: Path, destination: Path):
+        temporary = destination.with_name(destination.name + ".tmp")
+        shutil.copy2(source, temporary)
+        os.replace(temporary, destination)
+
     def save(step):
         nonlocal best_validation_loss
         val_loss = validation_loss()
+        temporary_checkpoint = out_dir / "latest.pt.tmp"
         torch.save({
             "step": step,
             "config": config,
@@ -208,12 +215,14 @@ def main():
             "validation_loss": val_loss,
             "model": model.state_dict(),
             "optimizer": optimizer.state_dict(),
-        }, checkpoint)
+        }, temporary_checkpoint)
+        # Replace only after the complete checkpoint has been written.
+        os.replace(temporary_checkpoint, checkpoint)
         # Preserve an immutable snapshot for each saved training step.
-        shutil.copy2(checkpoint, out_dir / f"step-{step:08d}.pt")
+        atomic_copy(checkpoint, out_dir / f"step-{step:08d}.pt")
         if val_loss < best_validation_loss:
             best_validation_loss = val_loss
-            shutil.copy2(checkpoint, best_path)
+            atomic_copy(checkpoint, best_path)
         metrics = {
                 "step": step,
                 "device": device,
