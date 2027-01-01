@@ -120,6 +120,15 @@ def start_training(request: TrainingRequest, authorization: Optional[str] = Head
             raise HTTPException(status_code=400, detail="Add a rights-cleared UTF-8 corpus at data/tamil_corpus.txt first.")
         if CORPUS.stat().st_size < 256:
             raise HTTPException(status_code=400, detail="Corpus is too small; add more permitted training text.")
+        quality_report = inspect_corpus(CORPUS, ROOT / "data" / "manifest.json")
+        if not quality_report.get("can_train", False):
+            reasons = quality_report.get("errors", []) + quality_report.get("warnings", [])
+            summary = "; ".join(reasons[:4]) or "Data readiness checks did not pass."
+            raise HTTPException(
+                status_code=400,
+                detail="Training blocked by the data-readiness check: " + summary
+                + " Review the Training Data Quality Manager before retrying.",
+            )
         command = [
             sys.executable, str(TRAINER),
             "--data", str(CORPUS),
