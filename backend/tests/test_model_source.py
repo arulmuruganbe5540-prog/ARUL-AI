@@ -37,6 +37,11 @@ class ModelSourceTests(unittest.TestCase):
         self.assertIn('and previous_metrics.get("corpus_sha256") == corpus_sha256', source)
         self.assertIn('"corpus_sha256": corpus_sha256', source)
 
+    def test_evaluator_counts_dedicated_special_tokens_in_vocab(self):
+        source = (ROOT / "backend" / "evaluate.py").read_text(encoding="utf-8")
+        self.assertIn("if tokenizer.vocab_size != int(config[\"vocab_size\"]):", source)
+        self.assertNotIn("if len(tokenizer.tokens) != int(config[\"vocab_size\"]):", source)
+
     def test_checkpoint_files_are_replaced_atomically(self):
         source = MODEL_SOURCE.read_text(encoding="utf-8")
         self.assertIn("def atomic_copy(source: Path, destination: Path):", source)
