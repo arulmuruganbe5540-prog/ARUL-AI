@@ -48,6 +48,14 @@ class ModelSourceTests(unittest.TestCase):
         self.assertIn('"evaluated_tokens": total_tokens', source)
         self.assertNotIn("torch.randint", source)
 
+    def test_training_cli_exposes_model_dimensions_and_validates_heads(self):
+        source = MODEL_SOURCE.read_text(encoding="utf-8")
+        for argument in ("--width", "--heads", "--layers", "--dropout"):
+            self.assertIn(argument, source)
+        self.assertIn("args.width % args.heads != 0", source)
+        self.assertIn('"width": args.width', source)
+        self.assertIn('"layers": args.layers', source)
+
     def test_checkpoint_files_are_replaced_atomically(self):
         source = MODEL_SOURCE.read_text(encoding="utf-8")
         self.assertIn("def atomic_copy(source: Path, destination: Path):", source)
