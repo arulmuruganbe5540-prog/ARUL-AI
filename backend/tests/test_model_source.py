@@ -42,6 +42,12 @@ class ModelSourceTests(unittest.TestCase):
         self.assertIn("if tokenizer.vocab_size != int(config[\"vocab_size\"]):", source)
         self.assertNotIn("if len(tokenizer.tokens) != int(config[\"vocab_size\"]):", source)
 
+    def test_evaluator_covers_test_stream_deterministically(self):
+        source = (ROOT / "backend" / "evaluate.py").read_text(encoding="utf-8")
+        self.assertIn("for start in range(0, len(ids) - 1, seq_len):", source)
+        self.assertIn('"evaluated_tokens": total_tokens', source)
+        self.assertNotIn("torch.randint", source)
+
     def test_checkpoint_files_are_replaced_atomically(self):
         source = MODEL_SOURCE.read_text(encoding="utf-8")
         self.assertIn("def atomic_copy(source: Path, destination: Path):", source)
