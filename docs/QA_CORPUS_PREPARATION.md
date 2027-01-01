@@ -27,7 +27,7 @@ python backend/build_qa_corpus.py --input ./my-approved-qa.jsonl
 
 Creates `data/tamil_qa_corpus.txt` and `data/tamil_qa_manifest.json`. Existing files are protected unless `--overwrite` is explicitly passed. Exact duplicate question/answer pairs are skipped.
 
-The output uses simple `<|user|>` and `<|assistant|>` text markers. They are ordinary text learned by the current byte-BPE tokenizer, not guaranteed special tokens. You can point the existing trainer at this corpus using `--data data/tamil_qa_corpus.txt`.
+The output uses `<|user|>` and `<|assistant|>` markers. The current ARUL tokenizer reserves these as dedicated token IDs, separate from byte-BPE merges. The trainer includes these IDs in the model vocabulary. A useful chat model still requires a sufficiently large, reviewed Q&A corpus and actual training; reserved markers alone do not create conversational ability. You can point the existing trainer at this corpus using `--data data/tamil_qa_corpus.txt`.
 
 ## Important quality rules
 
