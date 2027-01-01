@@ -1,7 +1,7 @@
 """Tests for corpus splitting used by ARUL training."""
 import unittest
 
-from backend.train_from_scratch import split_corpus
+from backend.corpus_split import split_corpus
 
 
 class CorpusSplitTests(unittest.TestCase):
