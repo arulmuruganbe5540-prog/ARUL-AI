@@ -6,6 +6,8 @@ This folder is prepared for Kaggle's official CLI. It does **not** contain Kaggl
 
 - `ARUL_AI_Kaggle_Import.ipynb`: notebook source prepared from the ARUL Kaggle starter.
 - `kernel-metadata.json`: private metadata for the existing notebook URL slug `msarulmurugan/notebookd775482817`.
+
+- Attach exactly one rights-cleared dataset file named `tamil_qa.jsonl`, `tamil_qa_corpus.txt`, or `tamil_corpus.txt`. The notebook automatically converts reviewed Q&A JSONL using `backend/build_qa_corpus.py`; it does not invent answers or fetch data.
 - GPU is deliberately disabled in metadata. Enable it in Kaggle only after checking that your account has free GPU availability.
 
 ## Safe setup (on a computer or terminal)
