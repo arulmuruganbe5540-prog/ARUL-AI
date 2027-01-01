@@ -11,7 +11,7 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
-from typing import Optional
+from typing import Optional, List
 
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -44,6 +44,16 @@ class GenerateRequest(BaseModel):
     max_new_tokens: int = Field(default=100, ge=1, le=256)
     temperature: float = Field(default=0.7, gt=0.05, le=2.0)
     top_k: int = Field(default=40, ge=0, le=200)
+
+
+class QARecord(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+    expected_answer: str = Field(min_length=1, max_length=2000)
+
+
+class QAEvaluationRequest(BaseModel):
+    records: List[QARecord] = Field(min_items=1, max_items=100)
+    max_new_tokens: int = Field(default=96, ge=1, le=256)
 
 
 class TrainingRequest(BaseModel):
@@ -248,3 +258,65 @@ def model_generate(request: GenerateRequest, authorization: Optional[str] = Head
         }
     except (OSError, ValueError, KeyError, RuntimeError) as exc:
         raise HTTPException(status_code=500, detail=f"ARUL model test failed: {exc}") from exc
+
+
+@app.post("/v1/model/evaluate")
+def model_evaluate(request: QAEvaluationRequest, authorization: Optional[str] = Header(default=None)):
+    """Evaluate the local ARUL checkpoint against a small held-out Q&A set."""
+    require_token(authorization)
+    best_checkpoint = OUTPUT / "best.pt"
+    checkpoint = best_checkpoint if best_checkpoint.is_file() else OUTPUT / "latest.pt"
+    tokenizer_path = OUTPUT / "tokenizer.json"
+    if not checkpoint.is_file() or not tokenizer_path.is_file():
+        raise HTTPException(status_code=404, detail="ARUL checkpoint/tokenizer not found. Train the model first.")
+    torch = _torch_runtime()
+    if torch is None:
+        raise HTTPException(status_code=503, detail="PyTorch is not installed in this runtime.")
+    from backend.evaluate import load_checkpoint
+    from backend.qa_evaluate import greedy_generate
+    from backend.qa_metrics import normalize, token_f1
+    from backend.tokenizer import ARULTokenizer
+    from backend.train_from_scratch import TinyARULTransformer
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    try:
+        state = load_checkpoint(checkpoint, device)
+        config = state.get("config")
+        tokenizer_hash = hashlib.sha256(tokenizer_path.read_bytes()).hexdigest()
+        if not isinstance(config, dict) or state.get("tokenizer_sha256") != tokenizer_hash:
+            raise ValueError("Checkpoint and tokenizer fingerprint do not match.")
+        tokenizer = ARULTokenizer.load(tokenizer_path)
+        if tokenizer.vocab_size != int(config["vocab_size"]):
+            raise ValueError("Tokenizer vocabulary size does not match checkpoint.")
+        model = TinyARULTransformer(**config).to(device)
+        model.load_state_dict(state["model"])
+        model.eval()
+        results = []
+        for index, record in enumerate(request.records, 1):
+            prediction = greedy_generate(model, tokenizer, record.question, request.max_new_tokens, device)
+            expected = record.expected_answer
+            results.append({
+                "case": index, "question": record.question,
+                "expected_answer": expected, "prediction": prediction,
+                "exact_match": normalize(prediction) == normalize(expected),
+                "token_f1": round(token_f1(prediction, expected), 4),
+            })
+        record_dicts = [r.model_dump() if hasattr(r, "model_dump") else r.dict() for r in request.records]
+        test_bytes = json.dumps(record_dicts, ensure_ascii=False, sort_keys=True).encode("utf-8")
+        return {
+            "project": "ARUL AI", "checkpoint": checkpoint.name,
+            "checkpoint_step": state.get("step"),
+            "test_file_sha256": hashlib.sha256(test_bytes).hexdigest(),
+            "tokenizer_sha256": tokenizer_hash, "device": device,
+            "cases": len(results),
+            "exact_match_rate": round(sum(x["exact_match"] for x in results) / len(results), 4),
+            "mean_token_f1": round(sum(x["token_f1"] for x in results) / len(results), 4),
+            "decoding": "greedy deterministic",
+            "limitations": [
+                "Token F1 is lexical overlap, not semantic correctness.",
+                "Metrics do not establish factual accuracy or general conversational ability.",
+                "Keep evaluation questions separate from training data."
+            ],
+            "results": results,
+        }
+    except (OSError, ValueError, KeyError, RuntimeError) as exc:
+        raise HTTPException(status_code=500, detail=f"ARUL Q&A evaluation failed: {exc}") from exc
