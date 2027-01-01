@@ -17,13 +17,9 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from backend.generate import generate, load_checkpoint
-from backend.tokenizer import ARULTokenizer
-from backend.train_from_scratch import TinyARULTransformer
 from backend.data_quality import inspect_corpus
 import hashlib
 import json
-import torch
 
 ROOT = Path(__file__).resolve().parents[1]
 TRAINER = ROOT / "backend" / "train_from_scratch.py"
@@ -60,6 +56,15 @@ class TrainingRequest(BaseModel):
     validation_fraction: float = Field(default=0.1, ge=0.05, le=0.3)
 
 
+def _torch_runtime():
+    """Load PyTorch only when a model/compute endpoint needs it."""
+    try:
+        import torch
+        return torch
+    except ImportError:
+        return None
+
+
 def _read_metrics():
     metrics_path = OUTPUT / "training.json"
     if not metrics_path.is_file():
@@ -87,6 +92,14 @@ def health():
 def training_status(authorization: Optional[str] = Header(default=None)):
     require_token(authorization)
     running = _process is not None and _process.poll() is None
+    torch = _torch_runtime()
+    compute = (
+        {"device": "cuda" if torch.cuda.is_available() else "cpu",
+         "gpu_name": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None}
+        if torch is not None else
+        {"device": "unavailable", "gpu_name": None,
+         "detail": "PyTorch is not installed in this runtime."}
+    )
     return {
         "running": running,
         "pid": _process.pid if running and _process else None,
@@ -96,7 +109,7 @@ def training_status(authorization: Optional[str] = Header(default=None)):
         "corpus_present": CORPUS.is_file(),
         "checkpoint_present": (OUTPUT / "latest.pt").is_file(),
         "training_metrics": _read_metrics(),
-        "compute": {"device": "cuda" if torch.cuda.is_available() else "cpu", "gpu_name": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None},
+        "compute": compute,
     }
 
 
@@ -202,6 +215,12 @@ def model_generate(request: GenerateRequest, authorization: Optional[str] = Head
     tokenizer_path = OUTPUT / "tokenizer.json"
     if not checkpoint.is_file() or not tokenizer_path.is_file():
         raise HTTPException(status_code=404, detail="ARUL v2 checkpoint/tokenizer not found. Train the model first.")
+    torch = _torch_runtime()
+    if torch is None:
+        raise HTTPException(status_code=503, detail="PyTorch is not installed in this runtime.")
+    from backend.generate import generate, load_checkpoint
+    from backend.tokenizer import ARULTokenizer
+    from backend.train_from_scratch import TinyARULTransformer
     device = "cuda" if torch.cuda.is_available() else "cpu"
     try:
         state = load_checkpoint(checkpoint, device)
