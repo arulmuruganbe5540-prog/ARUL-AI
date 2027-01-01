@@ -22,5 +22,24 @@ class CorpusSplitTests(unittest.TestCase):
         self.assertTrue(validation)
 
 
+    def test_q_and_a_split_uses_nearest_boundary_even_near_end(self):
+        records = [
+            f"<|user|>\nகேள்வி {index}\n<|assistant|>\nபதில் {index}"
+            for index in range(1, 4)
+        ]
+        train, validation = split_corpus("\n\n".join(records), 0.1)
+        self.assertEqual(train.strip(), "\n\n".join(records[:2]))
+        self.assertEqual(validation.strip(), records[2])
+
+    def test_q_and_a_without_record_separator_is_rejected(self):
+        text = "<|user|>\nகேள்வி\n<|assistant|>\nபதில்"
+        with self.assertRaises(ValueError):
+            split_corpus(text, 0.2)
+
+    def test_invalid_validation_fraction_is_rejected(self):
+        with self.assertRaises(ValueError):
+            split_corpus("one\ntwo", 1.0)
+
+
 if __name__ == "__main__":
     unittest.main()
