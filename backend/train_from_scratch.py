@@ -55,6 +55,21 @@ class TinyARULTransformer(nn.Module):
         return self.output(self.norm(h))
 
 
+def split_corpus(text: str, validation_fraction: float) -> tuple[str, str]:
+    """Split on complete Q&A/paragraph boundaries where possible."""
+    split_at = int(len(text) * (1.0 - validation_fraction))
+    # Q&A builder separates complete records with a blank line. Prefer that
+    # boundary so a question is never trained without its paired answer.
+    paragraph_boundary = text.find("\n\n", split_at)
+    if paragraph_boundary != -1 and paragraph_boundary < int(len(text) * 0.98):
+        split_at = paragraph_boundary + 2
+    else:
+        line_boundary = text.find("\n", split_at)
+        if line_boundary != -1 and line_boundary < int(len(text) * 0.98):
+            split_at = line_boundary + 1
+    return text[:split_at], text[split_at:]
+
+
 def batches(ids: torch.Tensor, batch_size: int, seq_len: int, device: str):
     max_start = len(ids) - seq_len - 1
     if max_start <= 0:
@@ -100,14 +115,10 @@ def main():
         raise SystemExit("Training corpus is empty.")
     corpus_sha256 = hashlib.sha256(text.encode("utf-8")).hexdigest()
 
-    # Split the raw corpus before tokenizer training to avoid fitting tokenizer
-    # merges on validation text. Prefer a line boundary to avoid cutting UTF-8
-    # text in the middle of a sentence.
-    split_at = int(len(text) * (1.0 - args.validation_fraction))
-    line_boundary = text.find("\n", split_at)
-    if line_boundary != -1 and line_boundary < int(len(text) * 0.98):
-        split_at = line_boundary + 1
-    train_text, validation_text = text[:split_at], text[split_at:]
+    # Split complete records before tokenizer fitting. For instruction data,
+    # preserve each user/assistant pair wholly in one split.
+    train_text, validation_text = split_corpus(text, args.validation_fraction)
+
     if not train_text.strip() or not validation_text.strip():
         raise SystemExit("Corpus is too small for a train/validation split; add more rights-cleared text.")
 
