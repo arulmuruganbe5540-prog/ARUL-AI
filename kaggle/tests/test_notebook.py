@@ -41,9 +41,9 @@ class KaggleNotebookTests(unittest.TestCase):
             self.assertIn(marker, source)
 
         # Permit either compact or conventional Python dictionary spacing.
-        self.assertRegex(source, r"""['"]status['"]\\s*:\\s*['"]running['"]""")
-        self.assertRegex(source, r"""['"]status['"]\\s*:\\s*['"]completed['"]""")
-        self.assertRegex(source, r"""['"]status['"]\\s*:\\s*['"]failed['"]""")
+        self.assertRegex(source, r"""['"]status['"]\s*:\s*['"]running['"]""")
+        self.assertRegex(source, r"""['"]status['"]\s*:\s*['"]completed['"]""")
+        self.assertRegex(source, r"""['"]status['"]\s*:\s*['"]failed['"]""")
         self.assertIn('TRAINING_MODE = "full"', source)
         self.assertIn("TRAINING_STEPS = 5000", source)
         self.assertIn('TRAINING_MODE == "full" and not torch.cuda.is_available()', source)
