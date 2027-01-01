@@ -44,6 +44,21 @@ class BuildQACorpusTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "required text fields"):
                 build_records(path)
 
+    def test_rejects_compact_date_not_yyyy_mm_dd(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "qa.jsonl"
+            record = {
+                "question": "தமிழ் என்றால் என்ன?",
+                "answer": "தமிழ் ஒரு மொழி.",
+                "source_name": "எனது சொந்த எழுத்து",
+                "origin": "Original writing by me",
+                "license_or_permission": "I grant permission for ARUL AI training",
+                "collected_on": "20270101",
+            }
+            path.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "YYYY-MM-DD"):
+                build_records(path)
+
     def test_rejects_invalid_date(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "qa.jsonl"
