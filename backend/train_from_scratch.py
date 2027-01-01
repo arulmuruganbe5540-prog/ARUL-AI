@@ -74,6 +74,10 @@ def main():
     parser.add_argument("--steps", type=int, default=1000)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--seq-len", type=int, default=128)
+    parser.add_argument("--width", type=int, default=128)
+    parser.add_argument("--heads", type=int, default=4)
+    parser.add_argument("--layers", type=int, default=4)
+    parser.add_argument("--dropout", type=float, default=0.1)
     parser.add_argument("--save-every", type=int, default=100)
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--tokenizer-vocab-size", type=int, default=512)
@@ -84,6 +88,10 @@ def main():
 
     if args.steps < 1 or args.batch_size < 1 or args.seq_len < 2:
         raise SystemExit("--steps and --batch-size must be positive; --seq-len must be >= 2.")
+    if args.width < 1 or args.heads < 1 or args.width % args.heads != 0 or args.layers < 1:
+        raise SystemExit("--width and --layers must be positive, and --width must be divisible by --heads.")
+    if not 0.0 <= args.dropout < 1.0:
+        raise SystemExit("--dropout must be in the range [0.0, 1.0).")
     if args.save_every < 1:
         raise SystemExit("--save-every must be at least 1.")
     if not 0.05 <= args.validation_fraction <= 0.3:
@@ -144,10 +152,10 @@ def main():
     config = {
         "vocab_size": tokenizer.vocab_size,
         "seq_len": args.seq_len,
-        "width": 128,
-        "heads": 4,
-        "layers": 4,
-        "dropout": 0.1,
+        "width": args.width,
+        "heads": args.heads,
+        "layers": args.layers,
+        "dropout": args.dropout,
     }
     model = TinyARULTransformer(**config).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr)
