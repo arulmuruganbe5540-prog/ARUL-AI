@@ -14,6 +14,10 @@ on:
     paths:
       - "backend/**"
       - "notebooks/**"
+      - "web/**"
+      - "docs/**"
+      - "requirements-runtime.txt"
+      - "requirements-ci.txt"
       - ".github/workflows/python-checks.yml"
   workflow_dispatch:
 
@@ -37,6 +41,14 @@ jobs:
           node-version: "20"
       - name: Check Cloud Lab frontend
         run: node web/tests/cloud-lab.test.cjs
+      - name: Install browser test runner
+        run: |
+          npm init -y
+          npm install --no-save playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Test website in Chromium
+        run: node web/tests/site-browser.test.cjs
       - name: Compile Python source
         run: |
           python -m py_compile backend/tokenizer.py backend/corpus_split.py backend/train_from_scratch.py backend/generate.py backend/evaluate.py backend/qa_metrics.py backend/qa_evaluate.py backend/tests/test_qa_evaluate.py backend/data_quality.py backend/runtime_api.py backend/tests/test_data_quality.py backend/tests/test_runtime_preflight.py backend/tests/test_runtime_http.py backend/tests/test_model_source.py kaggle/tests/test_notebook.py backend/validate_corpus.py backend/build_corpus.py backend/build_qa_corpus.py backend/tests/test_build_qa_corpus.py backend/tests/test_corpus_split.py notebooks/ARUL_AI_Starter_Training.py
