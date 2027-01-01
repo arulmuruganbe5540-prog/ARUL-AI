@@ -18,12 +18,12 @@ for (const route of [
   "/v1/training/start",
   "/v1/training/stop",
   "/v1/training/versions",
-  "/v1/model/generate",
+  "/v1/model/generate",\n  "/v1/model/evaluate",
 ]) {
   assert.ok(scripts[0].includes(route), "Cloud Lab missing runtime route: " + route);
 }
 
-for (const id of ["kaggle-report", "kaggleReportFile", "kaggleReportState", "kaggleReportSummary", "kaggleReportOutput", "qa-evaluation-report", "qaReportFile", "qaReportState", "qaReportSummary", "qaCaseList", "qaReportOutput"]) {
+for (const id of ["kaggle-report", "kaggleReportFile", "kaggleReportState", "kaggleReportSummary", "kaggleReportOutput", "qa-evaluation-report", "qaReportFile", "qaReportState", "qaReportSummary", "qaCaseList", "qaReportOutput", "qa-runtime-evaluation", "qaRuntimeFile", "qaRuntimeState", "runQAEvaluation", "qaRuntimeSummary", "qaRuntimeCases", "qaRuntimeOutput"]) {
   assert.ok(ids.has(id), "Missing Kaggle report viewer element: " + id);
 }
 assert.ok(scripts[0].includes('await file.text()'), "Kaggle report must be read locally in the browser");
@@ -31,4 +31,5 @@ assert.ok(scripts[0].includes('report.project!=="ARUL AI"'), "Kaggle report must
 
 assert.ok(scripts[0].includes('report.decoding!=="greedy deterministic"'), "Q&A report viewer must validate evaluation type");
 assert.ok(scripts[0].includes("report.results.length"), "Q&A report viewer must validate result count");
-console.log("Cloud Lab inline JavaScript syntax, DOM IDs, runtime routes, and local report viewers: OK");
+assert.ok(scripts[0].includes('api("/v1/model/evaluate"'), "Cloud Lab must call the Q&A evaluation runtime endpoint");
+console.log("Cloud Lab inline JavaScript syntax, DOM IDs, runtime routes, and report viewers: OK");
