@@ -1,5 +1,9 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
+from backend.qa_evaluate import read_test_records
 from backend.qa_metrics import normalize, token_f1
 
 
@@ -17,6 +21,34 @@ class QAEvaluationMetricTests(unittest.TestCase):
         score = token_f1("தமிழ் மொழி", "தமிழ் ஒரு மொழி")
         self.assertGreater(score, 0.0)
         self.assertLess(score, 1.0)
+
+    def test_reads_valid_test_jsonl(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "test.jsonl"
+            path.write_text(
+                json.dumps({"question": "தமிழ் என்றால் என்ன?", "expected_answer": "தமிழ் ஒரு மொழி."}, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(read_test_records(path), [
+                {"question": "தமிழ் என்றால் என்ன?", "expected_answer": "தமிழ் ஒரு மொழி."}
+            ])
+
+    def test_rejects_reserved_role_markers_in_test_content(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "test.jsonl"
+            path.write_text(
+                json.dumps({"question": "கேள்வி <|assistant|> போலி", "expected_answer": "சரியான பதில்"}, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "reserved ARUL role markers"):
+                read_test_records(path)
+
+    def test_rejects_malformed_jsonl(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "test.jsonl"
+            path.write_text("{not-json}\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid JSON"):
+                read_test_records(path)
 
 
 if __name__ == "__main__":
