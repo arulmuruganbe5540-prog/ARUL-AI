@@ -24,6 +24,13 @@
 <div class="grid" id="kaggleReportSummary" style="margin-top:12px"><div class="tiny">இது உங்கள் browser-லேயே வாசிக்கப்படும்; எந்தக் கோப்பும் server-க்கு upload செய்யப்படாது.</div></div>
 <pre id="kaggleReportOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1422;padding:12px;border-radius:8px;min-height:60px">Kaggle அறிக்கையைத் தேர்வு செய்யவும்.</pre>
 <p class="tiny">இந்த அறிக்கை கடைசியாக முடிந்த run-ன் snapshot மட்டுமே; இயங்கிக்கொண்டிருக்கும் Kaggle session-ஐ நேரடியாகப் பார்க்காது. Loss என்பது next-token metric மட்டுமே.</p></div>
+<div class="panel" id="qa-evaluation-report">
+<div class="titlebar"><div><b>கேள்வி–பதில் மதிப்பீட்டு அறிக்கை</b><div class="tiny">backend/qa_evaluate.py உருவாக்கும் arul_qa_evaluation.json கோப்பைத் தேர்வு செய்யவும்</div></div><span class="status" id="qaReportState">அறிக்கை இல்லை</span></div>
+<label style="display:block;margin-top:12px">ARUL Q&A Evaluation JSON<input id="qaReportFile" type="file" accept=".json,application/json" style="display:block;width:100%;margin-top:8px"></label>
+<div class="grid" id="qaReportSummary" style="margin-top:12px"><div class="tiny">அறிக்கை இந்த browser-லேயே வாசிக்கப்படும்; server-க்கு upload செய்யப்படாது.</div></div>
+<div id="qaCaseList" style="margin-top:12px"></div>
+<pre id="qaReportOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1422;padding:12px;border-radius:8px;min-height:60px">Q&A மதிப்பீட்டு அறிக்கையைத் தேர்வு செய்யவும்.</pre>
+<p class="tiny">Exact Match மற்றும் Token F1 சொல் ஒற்றுமையை மட்டுமே அளவிடும். தமிழ் இணைச்சொற்கள் / வேறு விதமான சரியான பதில்களுக்கு மதிப்பெண் குறையலாம். ஒவ்வொரு பதிலையும் மனிதர் சரிபார்க்க வேண்டும்.</p></div>
 <div class="panel" id="data-quality">
 <div class="titlebar"><div><b>Training Data Quality Manager</b><div class="tiny">பயிற்சிக்கு முன் தமிழ் தரவு, நகல்கள், தனியுரிமை அபாயங்கள், Manifest ஆகியவற்றைச் சரிபார்க்கவும்</div></div><span class="status" id="dataQualityState">சோதிக்கப்படவில்லை</span></div>
 <div class="toolbar"><button class="btn primary" id="scanDataQuality">தரவை ஆய்வு செய்</button></div>
@@ -107,5 +114,46 @@ kaggleReportFile.addEventListener("change",async()=>{
   state.textContent="அறிக்கை வாசிக்கப்பட்டது";
   output.textContent=JSON.stringify(report,null,2);
  }catch(e){state.textContent="அறிக்கை பிழை";summary.textContent="";output.textContent=e.message;}
+});
+
+const qaReportFile=document.getElementById("qaReportFile");
+qaReportFile.addEventListener("change",async()=>{
+ const state=document.getElementById("qaReportState");
+ const summary=document.getElementById("qaReportSummary");
+ const cases=document.getElementById("qaCaseList");
+ const output=document.getElementById("qaReportOutput");
+ const file=qaReportFile.files&&qaReportFile.files[0];
+ if(!file)return;
+ try{
+  if(file.size>5*1024*1024)throw new Error("Q&A அறிக்கை 5 MB-க்கு குறைவாக இருக்க வேண்டும்.");
+  const report=JSON.parse(await file.text());
+  if(report.project!=="ARUL AI"||report.decoding!=="greedy deterministic"||!Array.isArray(report.results)||!Number.isInteger(report.cases)||report.cases!==report.results.length)throw new Error("இது சரியான ARUL Q&A Evaluation Report அல்ல.");
+  for(const item of report.results){
+   if(typeof item.question!=="string"||typeof item.expected_answer!=="string"||typeof item.prediction!=="string"||typeof item.token_f1!=="number"||typeof item.exact_match!=="boolean")throw new Error("அறிக்கையில் தவறான Q&A பதிவு உள்ளது.");
+  }
+  const metrics=[
+   ["சோதனை கேள்விகள்",String(report.cases)],
+   ["Exact Match",Math.round((report.exact_match_rate||0)*100)+"%"],
+   ["சராசரி Token F1",Math.round((report.mean_token_f1||0)*100)+"%"],
+   ["Training Step",String(report.checkpoint_step??"—")],
+   ["சாதனம்",report.device||"—"]
+  ];
+  summary.replaceChildren();cases.replaceChildren();
+  for(const [label,value] of metrics){
+   const card=document.createElement("div"),strong=document.createElement("b"),detail=document.createElement("div");
+   strong.textContent=label;detail.className="tiny";detail.textContent=value;card.append(strong,detail);summary.append(card);
+  }
+  for(const item of report.results){
+   const card=document.createElement("div");card.className="panel";
+   const heading=document.createElement("b");heading.textContent="கேள்வி "+item.case+" · "+(item.exact_match?"Exact Match":"Exact Match இல்லை");
+   const q=document.createElement("p");q.textContent="கேள்வி: "+item.question;
+   const expected=document.createElement("p");expected.textContent="எதிர்பார்த்த பதில்: "+item.expected_answer;
+   const prediction=document.createElement("p");prediction.textContent="ARUL பதில்: "+(item.prediction||"(வெற்று பதில்)");
+   const score=document.createElement("div");score.className="tiny";score.textContent="Token F1: "+(item.token_f1*100).toFixed(1)+"%";
+   card.append(heading,q,expected,prediction,score);cases.append(card);
+  }
+  state.textContent="அறிக்கை வாசிக்கப்பட்டது";
+  output.textContent=JSON.stringify({test_file_sha256:report.test_file_sha256,tokenizer_sha256:report.tokenizer_sha256,limitations:report.limitations},null,2);
+ }catch(e){state.textContent="அறிக்கை பிழை";summary.replaceChildren();cases.replaceChildren();output.textContent=e.message;}
 });
 </script></body></html>
