@@ -43,6 +43,10 @@ class KaggleNotebookTests(unittest.TestCase):
         ):
             self.assertIn(marker, source)
 
+        self.assertIn("tamil_qa_corpus.txt", source)
+        self.assertIn("Path('/kaggle/input')", source)
+        self.assertEqual(source.count("subprocess.Popen"), 1)
+
     def test_notebook_does_not_embed_credentials(self):
         source = "\\n".join(self.cells).lower()
         self.assertNotIn("kaggle.json", source)
