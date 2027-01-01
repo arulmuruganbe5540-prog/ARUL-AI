@@ -55,6 +55,9 @@ class KaggleNotebookTests(unittest.TestCase):
         self.assertIn("tamil_qa_corpus.txt", source)
         self.assertIn("tamil_qa.jsonl", source)
         self.assertIn("backend/build_qa_corpus.py", source)
+        self.assertIn("tamil_qa_test.jsonl", source)
+        self.assertIn("backend/qa_evaluate.py", source)
+        self.assertIn("arul_qa_evaluation.json", source)
         self.assertIn("Path('/kaggle/input')", source)
         self.assertEqual(source.count("subprocess.Popen"), 1)
 
