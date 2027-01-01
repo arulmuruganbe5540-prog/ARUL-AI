@@ -53,6 +53,33 @@ class RuntimeHttpTests(unittest.TestCase):
         self.assertEqual(allowed.status_code, 200)
         self.assertEqual(allowed.json()["status"], "review")
 
+
+    def test_qa_evaluation_requires_token(self):
+        response = self.client.post("/v1/model/evaluate", json={
+            "records": [{"question": "வணக்கம்", "expected_answer": "வணக்கம்"}]
+        })
+        self.assertEqual(response.status_code, 401)
+
+    def test_qa_evaluation_validates_record_fields_and_count(self):
+        headers = {"Authorization": "Bearer test-secret"}
+        missing_answer = self.client.post("/v1/model/evaluate", headers=headers, json={
+            "records": [{"question": "வணக்கம்"}]
+        })
+        too_many = self.client.post("/v1/model/evaluate", headers=headers, json={
+            "records": [{"question": "Q", "expected_answer": "A"}] * 101
+        })
+        self.assertEqual(missing_answer.status_code, 422)
+        self.assertEqual(too_many.status_code, 422)
+
+    def test_qa_evaluation_requires_a_trained_checkpoint(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(runtime_api, "OUTPUT", Path(tmp)):
+            response = self.client.post(
+                "/v1/model/evaluate",
+                headers={"Authorization": "Bearer test-secret"},
+                json={"records": [{"question": "வணக்கம்", "expected_answer": "வணக்கம்"}]},
+            )
+        self.assertEqual(response.status_code, 404)
+
     def test_training_http_route_blocks_unready_data(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
