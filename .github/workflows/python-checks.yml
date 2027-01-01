@@ -5,6 +5,9 @@ on:
     paths:
       - "backend/**"
       - "notebooks/**"
+      - "web/**"
+      - "docs/**"
+      - "requirements-runtime.txt"
       - ".github/workflows/python-checks.yml"
   pull_request:
     paths:
