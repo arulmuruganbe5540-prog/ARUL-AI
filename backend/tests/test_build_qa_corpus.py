@@ -1,0 +1,64 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from backend.build_qa_corpus import build_records
+
+
+class BuildQACorpusTests(unittest.TestCase):
+    def test_builds_user_assistant_format_and_deduplicates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "qa.jsonl"
+            record = {
+                "question": "தமிழ் என்றால் என்ன?",
+                "answer": "தமிழ் ஒரு மொழி.",
+                "source_name": "எனது சொந்த எழுத்து",
+                "origin": "Original writing by me",
+                "license_or_permission": "I grant permission for ARUL AI training",
+                "collected_on": "2027-01-01",
+            }
+            path.write_text(
+                json.dumps(record, ensure_ascii=False) + "\n" +
+                json.dumps(record, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+            corpus, sources, duplicates = build_records(path)
+            self.assertIn("<|user|>\nதமிழ் என்றால் என்ன?\n<|assistant|>\nதமிழ் ஒரு மொழி.", corpus)
+            self.assertEqual(len(sources), 1)
+            self.assertEqual(sources[0]["records"], 1)
+            self.assertEqual(duplicates, 1)
+
+    def test_rejects_missing_permission(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "qa.jsonl"
+            record = {
+                "question": "தமிழ் என்றால் என்ன?",
+                "answer": "தமிழ் ஒரு மொழி.",
+                "source_name": "எனது சொந்த எழுத்து",
+                "origin": "Original writing by me",
+                "license_or_permission": "",
+                "collected_on": "2027-01-01",
+            }
+            path.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "required text fields"):
+                build_records(path)
+
+    def test_rejects_invalid_date(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "qa.jsonl"
+            record = {
+                "question": "தமிழ் என்றால் என்ன?",
+                "answer": "தமிழ் ஒரு மொழி.",
+                "source_name": "எனது சொந்த எழுத்து",
+                "origin": "Original writing by me",
+                "license_or_permission": "I grant permission for ARUL AI training",
+                "collected_on": "not-a-date",
+            }
+            path.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "YYYY-MM-DD"):
+                build_records(path)
+
+
+if __name__ == "__main__":
+    unittest.main()
