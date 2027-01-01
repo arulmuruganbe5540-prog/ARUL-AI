@@ -37,6 +37,14 @@ class ModelSourceTests(unittest.TestCase):
         self.assertIn('and previous_metrics.get("corpus_sha256") == corpus_sha256', source)
         self.assertIn('"corpus_sha256": corpus_sha256', source)
 
+    def test_checkpoint_files_are_replaced_atomically(self):
+        source = MODEL_SOURCE.read_text(encoding="utf-8")
+        self.assertIn("def atomic_copy(source: Path, destination: Path):", source)
+        self.assertIn("os.replace(temporary, destination)", source)
+        self.assertIn('temporary_checkpoint = out_dir / "latest.pt.tmp"', source)
+        self.assertIn("os.replace(temporary_checkpoint, checkpoint)", source)
+        self.assertIn('atomic_copy(checkpoint, best_path)', source)
+
 
 if __name__ == "__main__":
     unittest.main()
