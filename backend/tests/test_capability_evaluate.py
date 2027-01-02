@@ -83,6 +83,21 @@ class CapabilityEvaluationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "leakage"):
                 read_task_records(data, train)
 
+    def test_rejects_overlap_inside_prefixed_skill_prompt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "test.jsonl"
+            train = root / "train.txt"
+            data.write_text(json.dumps({
+                "task_type": "math", "question": "2+2 எவ்வளவு?", "expected_answer": "4"
+            }, ensure_ascii=False), encoding="utf-8")
+            train.write_text(
+                "<|user|>\\nகணிதப் பயிற்சி: 2+2 எவ்வளவு?\\n<|assistant|>\\n4",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "leakage"):
+                read_task_records(data, train)
+
     def test_rejects_training_overlap(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
