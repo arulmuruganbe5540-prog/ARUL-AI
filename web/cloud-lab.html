@@ -16,6 +16,22 @@
 <div class="grid" style="margin-top:10px"><label>Learning rate<input id="learningRate" type="number" min="0.00001" max="0.01" step="0.00001" value="0.0003" style="display:block;width:100%;padding:9px;background:#0b1422;color:#edf4ff;border:1px solid #3a4e6b;border-radius:8px"></label><label>Save every steps<input id="saveEvery" type="number" min="1" max="500" value="25" style="display:block;width:100%;padding:9px;background:#0b1422;color:#edf4ff;border:1px solid #3a4e6b;border-radius:8px"></label><label>Validation split<input id="validationSplit" type="number" min="0.05" max="0.3" step="0.01" value="0.1" style="display:block;width:100%;padding:9px;background:#0b1422;color:#edf4ff;border:1px solid #3a4e6b;border-radius:8px"></label><label>Validation batches<input id="evalBatches" type="number" min="1" max="100" value="10" style="display:block;width:100%;padding:9px;background:#0b1422;color:#edf4ff;border:1px solid #3a4e6b;border-radius:8px"></label></div>
 <div class="tiny" style="margin-top:8px">பரிந்துரை: முதலில் சிறிய சோதனை run. GPU நினைவகம் போதுமானால் batch/sequence-ஐ உயர்த்தலாம். அதிக steps மட்டும் தரத்தை உறுதி செய்யாது.</div>
 <div class="toolbar" style="margin:12px 0"><button class="btn primary" id="startTraining">பயிற்சியைத் தொடங்கு</button><button class="btn" id="stopTraining">நிறுத்து</button><button class="btn" id="loadVersions">Model Versions</button></div>
+<div class="panel" id="v17-finetune">
+<div class="titlebar"><div><b>ARUL v17 — இணையதளத்திலிருந்து தொடர்ச்சிப் பயிற்சி</b><div class="tiny">பழைய v17 checkpoint மாற்றப்படாது. புதிய fine-tuned checkpoint தனியாகச் சேமிக்கப்படும்.</div></div><span class="status" id="v17State">தரவு இணைக்கப்படவில்லை</span></div>
+<div class="grid" style="margin-top:12px">
+<label>ARUL v17 ZIP (latest.pt + tokenizer.json)<input id="v17Zip" type="file" accept=".zip,application/zip" style="display:block;width:100%;margin-top:6px"></label>
+<label>புதிய தமிழ் பயிற்சித் தரவு (.txt)<input id="v17Corpus" type="file" accept=".txt,text/plain" style="display:block;width:100%;margin-top:6px"></label>
+</div>
+<div class="toolbar"><button class="btn" id="uploadV17">மாடல் + தரவை Runtime-க்கு அனுப்பு</button></div>
+<div class="grid">
+<label>Fine-tuning steps<input id="v17Steps" type="number" min="1" max="5000" value="500" style="display:block;width:100%;padding:9px;background:#0b1422;color:#edf4ff;border:1px solid #3a4e6b;border-radius:8px"></label>
+<label>Batch size<input id="v17Batch" type="number" min="1" max="32" value="4" style="display:block;width:100%;padding:9px;background:#0b1422;color:#edf4ff;border:1px solid #3a4e6b;border-radius:8px"></label>
+<label>Learning rate<input id="v17Lr" type="number" min="0.000001" max="0.001" step="0.000001" value="0.00001" style="display:block;width:100%;padding:9px;background:#0b1422;color:#edf4ff;border:1px solid #3a4e6b;border-radius:8px"></label>
+<label>Save every<input id="v17SaveEvery" type="number" min="1" max="500" value="50" style="display:block;width:100%;padding:9px;background:#0b1422;color:#edf4ff;border:1px solid #3a4e6b;border-radius:8px"></label>
+</div>
+<div class="toolbar"><button class="btn primary" id="startV17">v17 பயிற்சியைத் தொடங்கு</button></div>
+<p class="tiny">குறைந்தது 500 தமிழ் எழுத்துகள், 5 தனிப் பத்திகள் கொண்ட UTF-8 தரவு தேவை. ZIP-ல் latest.pt மற்றும் tokenizer.json இருக்க வேண்டும். நம்பகமான உங்களுடைய checkpoint ZIP மட்டுமே பதிவேற்றவும்; PyTorch checkpoint என்பது executable serialization format ஆக இருக்கலாம்.</p>
+</div>
 <pre id="runtimeOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1422;padding:12px;border-radius:8px;color:#cfe5e0;min-height:54px">Runtime இணைக்கப்பட்ட பிறகு நிலை இங்கே தெரியும்.</pre><div id="versionList" class="tiny"></div>
 <p class="tiny">HTTPS மற்றும் வலுவான token அவசியம். Token இந்த tab-இன் session-இல் மட்டுமே சேமிக்கப்படும். GPU தானாகக் கிடைக்காது; Runtime இயங்கும் கணினியின் CPU/GPU மட்டுமே பயன்படும்.</p></div>
 <div class="panel" id="kaggle-report">
@@ -87,12 +103,36 @@ try{const saved=localStorage.getItem('arul-cloud-notebook');if(saved){const nb=J
 const apiUrlEl=document.getElementById("apiUrl"),apiTokenEl=document.getElementById("apiToken"),apiState=document.getElementById("apiState"),runtimeOutput=document.getElementById("runtimeOutput");
 apiUrlEl.value=localStorage.getItem("arul-runtime-url")||"";apiTokenEl.value=sessionStorage.getItem("arul-runtime-token")||"";
 function runtimeBase(){const u=apiUrlEl.value.trim().replace(/\/+$/,"");if(!u)throw new Error("Runtime URL உள்ளிடவும்.");if(location.protocol==="https:"&&!u.startsWith("https://"))throw new Error("HTTPS website-இல் HTTPS Runtime URL மட்டுமே அனுமதி.");return u;}
-async function api(path,options={}){const token=apiTokenEl.value.trim();if(!token)throw new Error("Runtime Token உள்ளிடவும்.");const response=await fetch(runtimeBase()+path,{...options,headers:{"Content-Type":"application/json","Authorization":"Bearer "+token,...(options.headers||{})}});const body=await response.json().catch(()=>({detail:"பதில் JSON வடிவில் இல்லை"}));if(!response.ok)throw new Error(body.detail||("HTTP "+response.status));return body;}
+async function api(path,options={}){const token=apiTokenEl.value.trim();if(!token)throw new Error("Runtime Token உள்ளிடவும்.");const headers={"Authorization":"Bearer "+token,...(options.headers||{})};if(!(options.body instanceof FormData))headers["Content-Type"]="application/json";const response=await fetch(runtimeBase()+path,{...options,headers});const body=await response.json().catch(()=>({detail:"பதில் JSON வடிவில் இல்லை"}));if(!response.ok)throw new Error(body.detail||("HTTP "+response.status));return body;}
 function showApiError(e){apiState.textContent="பிழை";runtimeOutput.textContent=e.message;}
 document.getElementById("connectRuntime").onclick=async()=>{try{apiState.textContent="சோதிக்கிறது…";localStorage.setItem("arul-runtime-url",runtimeBase());sessionStorage.setItem("arul-runtime-token",apiTokenEl.value.trim());const r=await fetch(runtimeBase()+"/health");if(!r.ok)throw new Error("Health check தோல்வி: HTTP "+r.status);const d=await r.json();apiState.textContent="இணைக்கப்பட்டது";runtimeOutput.textContent=JSON.stringify(d,null,2);await refreshRuntime();}catch(e){showApiError(e)}};
 async function refreshRuntime(){try{const d=await api("/v1/training/status");apiState.textContent=d.running?"பயிற்சி இயங்குகிறது":"Runtime தயார்";runtimeOutput.textContent=JSON.stringify(d,null,2);}catch(e){showApiError(e)}}
 document.getElementById("scanDataQuality").onclick=async()=>{const out=document.getElementById("dataQualityOutput"),state=document.getElementById("dataQualityState");try{state.textContent="ஆய்வு செய்கிறது…";const d=await api("/v1/data/quality");state.textContent=d.status==="passed"?"சோதனை முடிந்தது":d.status==="review"?"மறுஆய்வு தேவை":d.status==="missing"?"தரவு இல்லை":"பிழை";out.textContent=JSON.stringify(d,null,2);}catch(e){state.textContent="இணைப்பு பிழை";out.textContent=e.message;}};
 document.getElementById("refreshRuntime").onclick=refreshRuntime;
+document.getElementById("uploadV17").onclick=async()=>{
+ const state=document.getElementById("v17State"),zip=document.getElementById("v17Zip").files[0],corpus=document.getElementById("v17Corpus").files[0];
+ try{
+  if(!zip||!corpus)throw new Error("v17 ZIP மற்றும் தமிழ் .txt தரவு இரண்டையும் தேர்வு செய்யவும்.");
+  if(zip.size>300*1024*1024||corpus.size>100*1024*1024)throw new Error("ZIP 300 MB-க்கும், தமிழ் தரவு 100 MB-க்கும் குறைவாக இருக்க வேண்டும்.");
+  const form=new FormData();form.append("model_zip",zip);form.append("corpus_file",corpus);
+  state.textContent="பதிவேற்றுகிறது…";
+  const result=await api("/v1/training/v17/upload",{method:"POST",body:form});
+  state.textContent="v17 + தரவு இணைக்கப்பட்டது";
+  runtimeOutput.textContent=JSON.stringify(result,null,2);
+  await refreshRuntime();
+ }catch(e){state.textContent="பதிவேற்றப் பிழை";runtimeOutput.textContent=e.message;}
+};
+document.getElementById("startV17").onclick=async()=>{
+ const state=document.getElementById("v17State");
+ try{
+  const payload={steps:Number(document.getElementById("v17Steps").value),batch_size:Number(document.getElementById("v17Batch").value),learning_rate:Number(document.getElementById("v17Lr").value),save_every:Number(document.getElementById("v17SaveEvery").value),validation_fraction:0.1,eval_batches:10};
+  state.textContent="பயிற்சி தொடங்குகிறது…";
+  const result=await api("/v1/training/v17/start",{method:"POST",body:JSON.stringify(payload)});
+  state.textContent="v17 பயிற்சி தொடங்கியது";
+  runtimeOutput.textContent=JSON.stringify(result,null,2);
+  await refreshRuntime();
+ }catch(e){state.textContent="பயிற்சிப் பிழை";runtimeOutput.textContent=e.message;}
+};
 document.getElementById("startTraining").onclick=async()=>{try{const payload={steps:Number(document.getElementById("trainSteps").value),batch_size:Number(document.getElementById("batchSize").value),seq_len:Number(document.getElementById("seqLen").value),tokenizer_vocab_size:Number(document.getElementById("vocabSize").value),save_every:Number(document.getElementById("saveEvery").value),learning_rate:Number(document.getElementById("learningRate").value),validation_fraction:Number(document.getElementById("validationSplit").value),eval_batches:Number(document.getElementById("evalBatches").value)};const d=await api("/v1/training/start",{method:"POST",body:JSON.stringify(payload)});runtimeOutput.textContent=JSON.stringify(d,null,2);await refreshRuntime();}catch(e){showApiError(e)}};
 document.getElementById("stopTraining").onclick=async()=>{try{const d=await api("/v1/training/stop",{method:"POST"});runtimeOutput.textContent=JSON.stringify(d,null,2);await refreshRuntime();}catch(e){showApiError(e)}};
 document.getElementById("loadVersions").onclick=async()=>{try{const d=await api("/v1/training/versions");document.getElementById("versionList").textContent=d.versions.length?d.versions.map(v=>v.name+" · "+(v.size_bytes/1048576).toFixed(2)+" MB").join("\n"):"இன்னும் checkpoint இல்லை.";}catch(e){showApiError(e)}};
