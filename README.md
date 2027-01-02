@@ -62,6 +62,18 @@ A genuinely original foundation model requires large amounts of lawful training 
 - [ ] Build backend inference and knowledge services
 - [ ] Research original image, video, and voice models when compute and data permit
 
+## Full platform roadmap (same ARUL AI project)
+
+The existing ARUL project is being extended into one complete Tamil-first AI workspace:
+- modern responsive text-chat experience with conversation history and knowledge workflows;
+- microphone input and spoken replies, with clear disclosure when browser/device speech is used and no silent external AI calls;
+- future website-control agent, limited to sites/actions explicitly defined by the owner, with least-privilege permissions, confirmation for high-impact actions, audit history, and verified outcomes;
+- integration with the existing v17 checkpoint, rights-reviewed data pipeline, Kaggle training workflow, and current runtime.
+
+Architecture and delivery gates: `docs/ARUL_FULL_PLATFORM_ARCHITECTURE.md`.
+
+These are project requirements, not claims that chat inference, voice, website automation, or scheduled GPU training are already live. Preserve the v17 source checkpoint and promote only separately evaluated candidate checkpoints.
+
 ## Development principle
 
 No feature is marked complete until implemented and tested. No third-party pretrained AI model or paid AI API is part of the ARUL AI plan.
