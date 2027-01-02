@@ -41,7 +41,7 @@ class BuildQACorpusTests(unittest.TestCase):
             rows = [
                 {**base, "task_type": "text", "language": "ta", "question": "தமிழ் என்றால் என்ன?", "answer": "தமிழ் ஒரு மொழி."},
                 {**base, "task_type": "text", "language": "en", "question": "What is Tamil?", "answer": "Tamil is a language."},
-                {**base, "task_type": "math", "language": "ta", "question": "2 + 2 எவ்வளவு?", "answer": "4"},
+                {**base, "task_type": "math", "language": "ta", "question": "2 + 2 எவ்வளவு?", "answer": "4 (நான்கு)"},
                 {**base, "task_type": "code", "language": "en", "question": "Print the number one.", "answer": "print(1)"},
             ]
             path.write_text("\n".join(json.dumps(row, ensure_ascii=False) for row in rows), encoding="utf-8")
