@@ -49,6 +49,10 @@ const server = http.createServer((req, res) => {
       assert.equal(response.status(), 200, "Internal page link should resolve: " + href);
     }
 
+    await page.locator('a[href="./chat.html"]').click();
+    assert.match(page.url(), /\/chat\.html$/, "Chat link should navigate without triggering homepage tab logic");
+    await page.goBack();
+
     // ARUL Chat: page loads, example prompts work, and sending without a token requires setup (no fake response).
     await page.goto(base + "/chat.html");
     await page.locator(".example").first().click();
