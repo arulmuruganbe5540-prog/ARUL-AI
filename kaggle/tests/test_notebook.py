@@ -125,6 +125,14 @@ class KaggleNotebookTests(unittest.TestCase):
         self.assertIn("approved_checkpoint_dir / 'latest.pt'", source)
         self.assertIn("arul_latest_approved_checkpoint.zip", source)
 
+    def test_approved_checkpoint_is_uploaded_only_after_quality_gates(self):
+        source = "\\n".join(self.cells)
+        self.assertIn("ARUL_GPU_WORKER_TOKEN", source)
+        self.assertIn("/v1/checkpoints/approved", source)
+        self.assertIn("upload_response.ok", source)
+        self.assertIn("local ZIP remains available", source)
+        self.assertIn("arul_latest_approved_checkpoint.zip", source)
+
     def test_gpu_worker_notebook_is_private_setup_safe_and_valid(self):
         path = ROOT / "kaggle" / "ARUL_AI_GPU_Inference_Worker.ipynb"
         notebook = json.loads(path.read_text(encoding="utf-8"))
