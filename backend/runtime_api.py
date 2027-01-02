@@ -456,7 +456,7 @@ def _load_safe_media_checkpoint(path: Path, task: str):
         model.load_state_dict(state["model"], strict=True)
         model.eval()
         return model, config, state
-    except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+    except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Invalid ARUL media checkpoint: {exc}") from exc
 
 
