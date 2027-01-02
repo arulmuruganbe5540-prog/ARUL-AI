@@ -56,6 +56,22 @@ class CapabilityEvaluationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "not valid Python"):
                 read_task_records(path)
 
+    def test_plain_text_training_corpus_checks_question_substrings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "test.jsonl"
+            train = root / "train.txt"
+            data.write_text(json.dumps({
+                "task_type": "math", "question": "2+2?", "expected_answer": "4"
+            }), encoding="utf-8")
+            train.write_text("தமிழ் மொழி பற்றிய பயிற்சி உரை.", encoding="utf-8")
+            self.assertEqual(len(read_task_records(data, train)), 1)
+            data.write_text(json.dumps({
+                "task_type": "text", "question": "தமிழ் மொழி", "expected_answer": "ஒரு மொழி"
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "leakage"):
+                read_task_records(data, train)
+
     def test_rejects_training_overlap(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
