@@ -63,7 +63,7 @@ class CapabilityEvaluationTests(unittest.TestCase):
                 {"task_type": "text", "language": "ta", "question": "What is Tamil?", "expected_answer": "தமிழ்"},
                 {"task_type": "text", "language": "en", "question": "What is Tamil?", "expected_answer": "Tamil"},
             ]
-            path.write_text("\\n".join(json.dumps(row, ensure_ascii=False) for row in rows), encoding="utf-8")
+            path.write_text("\n".join(json.dumps(row, ensure_ascii=False) for row in rows), encoding="utf-8")
             records = read_task_records(path)
             self.assertEqual([item["language"] for item in records], ["ta", "en"])
 
