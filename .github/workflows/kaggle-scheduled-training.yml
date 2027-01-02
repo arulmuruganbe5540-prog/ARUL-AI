@@ -1,0 +1,116 @@
+name: ARUL scheduled Kaggle continuation
+
+on:
+  schedule:
+    # Weekly, Monday 01:30 India time (20:00 UTC Sunday).
+    - cron: "0 20 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arul-kaggle-training
+  cancel-in-progress: false
+
+jobs:
+  train:
+    # Scheduled runs stay disabled until the owner adds the repository variable.
+    # Manual runs are allowed, but still pass the same safety preflight.
+    if: github.event_name == 'workflow_dispatch' || vars.ARUL_KAGGLE_SCHEDULE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout ARUL AI
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install official Kaggle CLI
+        run: python -m pip install --upgrade kaggle
+
+      - name: Validate private notebook, GPU and dataset inputs
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          token = os.environ.get("KAGGLE_API_TOKEN", "").strip()
+          if not token:
+              raise SystemExit("Missing GitHub Actions secret KAGGLE_API_TOKEN.")
+          metadata_path = Path("kaggle/kernel-metadata.json")
+          metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+          expected = {
+              "id": "msarulmurugan/notebookd775482817",
+              "code_file": "ARUL_AI_Kaggle_Import.ipynb",
+              "kernel_type": "notebook",
+              "language": "python",
+              "is_private": "true",
+              "enable_gpu": "true",
+              "enable_internet": "true",
+          }
+          for key, value in expected.items():
+              if metadata.get(key) != value:
+                  raise SystemExit(f"Unsafe Kaggle metadata: {key} must be {value!r}.")
+          if not metadata.get("dataset_sources"):
+              raise SystemExit(
+                  "No Kaggle dataset_sources are recorded in kernel-metadata.json. "
+                  "Add the exact private corpus and held-out test dataset slugs before enabling scheduled pushes; "
+                  "otherwise a CLI push could detach inputs configured only in the Kaggle UI."
+              )
+          notebook_path = metadata_path.parent / metadata["code_file"]
+          notebook = json.loads(notebook_path.read_text(encoding="utf-8"))
+          if notebook.get("nbformat") != 4:
+              raise SystemExit("ARUL training notebook is not a valid Jupyter v4 notebook.")
+          print("Kaggle preflight passed. Dataset source count:", len(metadata["dataset_sources"]))
+          PY
+
+      - name: Check current Kaggle accelerator quota
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: kaggle quota
+
+      - name: Push and run ARUL private GPU notebook
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          kaggle kernels push -p kaggle --timeout 21600 --accelerator NvidiaTeslaT4
+
+      - name: Wait for Kaggle notebook result
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          python - <<'PY'
+          import subprocess
+          import sys
+          import time
+
+          kernel = "msarulmurugan/notebookd775482817"
+          for attempt in range(360):
+              result = subprocess.run(
+                  ["kaggle", "kernels", "status", kernel],
+                  text=True,
+                  capture_output=True,
+                  check=False,
+              )
+              output = (result.stdout + "\n" + result.stderr).strip()
+              print(output)
+              if result.returncode != 0:
+                  raise SystemExit("Could not read Kaggle kernel status.")
+              state = output.lower()
+              if "complete" in state or "success" in state:
+                  print("Kaggle notebook completed.")
+                  sys.exit(0)
+              if "error" in state or "failed" in state or "cancelled" in state:
+                  raise SystemExit("Kaggle notebook reported a failed/cancelled run.")
+              if "running" not in state and "queued" not in state and "pending" not in state:
+                  raise SystemExit("Unrecognized Kaggle kernel state; stop rather than assume success.")
+              time.sleep(60)
+          raise SystemExit("Kaggle notebook exceeded the 6-hour automation window.")
+          PY
