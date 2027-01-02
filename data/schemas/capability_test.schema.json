@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ARUL AI capability benchmark record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["task_type", "question", "expected_answer"],
+  "properties": {
+    "task_type": {
+      "type": "string",
+      "enum": ["text", "math", "code", "image", "video"]
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1
+    },
+    "expected_answer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tolerance": {
+      "type": "string",
+      "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)$",
+      "description": "Optional non-negative absolute numeric tolerance for math tasks."
+    }
+  }
+}
