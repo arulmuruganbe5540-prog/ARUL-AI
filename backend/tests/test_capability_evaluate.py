@@ -1,0 +1,63 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from backend.capability_evaluate import (
+    compare_math, compare_python_code, evaluate_prediction, numeric_value,
+    read_task_records,
+)
+
+
+class CapabilityEvaluationTests(unittest.TestCase):
+    def test_numeric_value_supports_tamil_digits(self):
+        self.assertEqual(numeric_value("விடை ௧௨௩"), 123)
+
+    def test_math_tolerance(self):
+        self.assertTrue(compare_math("3.1416", "3.14", "0.002")["passed"])
+        self.assertFalse(compare_math("3.2", "3.14", "0.01")["passed"])
+
+    def test_math_rejects_ambiguous_multiple_numbers(self):
+        self.assertIsNone(numeric_value("2 மற்றும் 3"))
+
+    def test_python_code_ast_ignores_formatting(self):
+        result = compare_python_code("x=1\nprint(x)", "x = 1\nprint ( x )")
+        self.assertTrue(result["passed"])
+        self.assertTrue(result["review_required"])
+
+    def test_python_code_invalid_prediction_does_not_execute(self):
+        result = compare_python_code("import os\nthis is not valid", "print('safe')")
+        self.assertFalse(result["passed"])
+        self.assertFalse(result["syntax_valid"])
+
+    def test_image_and_video_are_explicitly_unsupported(self):
+        self.assertEqual(evaluate_prediction("image", "x", "y")["status"], "unsupported")
+        self.assertEqual(evaluate_prediction("video", "x", "y")["status"], "unsupported")
+
+    def test_reads_typed_records_and_rejects_duplicate_question(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "tasks.jsonl"
+            rows = [
+                {"task_type": "math", "question": "2+2?", "expected_answer": "4"},
+                {"task_type": "code", "question": "print one", "expected_answer": "print(1)"},
+            ]
+            path.write_text("\n".join(json.dumps(x) for x in rows), encoding="utf-8")
+            self.assertEqual(len(read_task_records(path)), 2)
+            rows.append(rows[0])
+            path.write_text("\n".join(json.dumps(x) for x in rows), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                read_task_records(path)
+
+    def test_rejects_training_overlap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "test.jsonl"
+            train = root / "train.txt"
+            data.write_text(json.dumps({"task_type":"math","question":"2+2?","expected_answer":"4"}), encoding="utf-8")
+            train.write_text("<|user|>\n2+2?\n<|assistant|>\n4", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "leakage"):
+                read_task_records(data, train)
+
+
+if __name__ == "__main__":
+    unittest.main()
