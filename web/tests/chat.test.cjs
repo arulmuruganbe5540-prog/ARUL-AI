@@ -4,7 +4,10 @@ const assert = require("node:assert/strict");
 const chat = fs.readFileSync("web/chat.html", "utf8");
 const home = fs.readFileSync("web/index.html", "utf8");
 
-assert.match(chat, /\/v1\/model\/generate/);\nassert.match(chat, /\/v1\/gpu\/jobs/);\nassert.match(chat, /\/v1\/gpu\/status/);\nassert.match(chat, /Kaggle GPU/);
+assert.match(chat, /\/v1\/model\/generate/);
+assert.match(chat, /\/v1\/gpu\/jobs/);
+assert.match(chat, /\/v1\/gpu\/status/);
+assert.match(chat, /Kaggle GPU/);
 assert.match(chat, /Authorization.*Bearer/);
 assert.match(chat, /sessionStorage\.setItem\("arul-runtime-token"/);
 assert.doesNotMatch(chat, /localStorage\.setItem\(["']arul-runtime-token/);
