@@ -109,6 +109,23 @@ class RuntimeHttpTests(unittest.TestCase):
                 runtime_api._validate_runtime_test_records([record], corpus)
             self.assertIn("cannot verify held-out test separation", str(caught.exception))
 
+    def test_capability_evaluation_requires_token(self):
+        response = self.client.post("/v1/model/evaluate/capabilities", json={
+            "records": [{"task_type": "math", "question": "2+2?", "expected_answer": "4"}]
+        })
+        self.assertEqual(response.status_code, 401)
+
+    def test_capability_evaluation_validates_task_type_and_record_count(self):
+        headers = {"Authorization": "Bearer test-secret"}
+        invalid_type = self.client.post("/v1/model/evaluate/capabilities", headers=headers, json={
+            "records": [{"task_type": "shell", "question": "run", "expected_answer": "no"}]
+        })
+        too_many = self.client.post("/v1/model/evaluate/capabilities", headers=headers, json={
+            "records": [{"task_type": "math", "question": "Q", "expected_answer": "A"}] * 101
+        })
+        self.assertEqual(invalid_type.status_code, 422)
+        self.assertEqual(too_many.status_code, 422)
+
     def test_qa_evaluation_requires_token(self):
         response = self.client.post("/v1/model/evaluate", json={
             "records": [{"question": "வணக்கம்", "expected_answer": "வணக்கம்"}]
