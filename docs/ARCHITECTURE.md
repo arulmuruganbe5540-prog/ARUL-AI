@@ -17,7 +17,7 @@ This is a long-term research goal, not a claim that a capable foundation model a
 7. **Evaluation** — maintain held-out data and test Tamil language quality, factuality, safety, and memorization.
 8. **Text generation** — minimal local next-token generation from ARUL checkpoints, with tokenizer fingerprint checks; this is not yet a chat service or useful assistant.\n9. **Backend inference** — self-hostable service only after a useful model exists.
 10. **Knowledge service** — user-controlled documents and retrieval; document retrieval is not a substitute for a trained model.
-11. **Original media research** — image, video, and voice models are separate research projects requiring suitable datasets and substantial compute.
+11. **Original media research** — separate image/video models require suitable paired images or chronological clips and substantial compute. The first random-initialized paired-image translator and next-frame predictor now live in `backend/media_train.py`; they are research baselines only, not general-purpose generation. Per-epoch held-out MAE/MSE/PSNR reports are saved, but perceptual/human evaluation remains pending.
 
 ## Compute policy
 
