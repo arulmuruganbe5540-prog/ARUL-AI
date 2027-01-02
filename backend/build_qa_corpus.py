@@ -2,7 +2,8 @@
 """Build a local ARUL instruction-style corpus from explicitly approved JSONL Q&A.
 
 Input is one JSON object per line with question, answer, source_name, origin,
-license_or_permission, and collected_on. No network access or scraping.
+license_or_permission, and collected_on. Optional task_type=text|math|code and
+language=ta|en add explicit skill/language prompts. Media tasks are rejected here.
 """
 from __future__ import annotations
 
@@ -40,6 +41,14 @@ def build_records(input_path: Path) -> tuple[str, list[dict], int]:
         values = {key: item.get(key) for key in required}
         if any(not isinstance(value, str) or not value.strip() for value in values.values()):
             raise ValueError(f"Line {line_number}: required text fields are missing or blank.")
+        task_type = item.get("task_type", "text")
+        language = item.get("language", "")
+        if task_type not in {"text", "math", "code"}:
+            raise ValueError(
+                f"Line {line_number}: task_type must be text, math, or code; image/video need a native media trainer."
+            )
+        if language not in {"", "ta", "en"}:
+            raise ValueError(f"Line {line_number}: language must be ta or en.")
         question, answer = values["question"].strip(), values["answer"].strip()
         # Role markers are structural tokens in the tokenizer. Allowing them
         # inside user content could forge extra turns and corrupt training.
@@ -68,9 +77,10 @@ def build_records(input_path: Path) -> tuple[str, list[dict], int]:
                     f"Line {line_number}: replace example/placeholder {key} with real content."
                 )
 
-        pair = (question, answer)
         normalized_question = " ".join(question.casefold().split())
-        previous_answer = question_answers.get(normalized_question)
+        skill_key = f"{task_type}:{language}:{normalized_question}"
+        pair = (skill_key, answer)
+        previous_answer = question_answers.get(skill_key)
         if previous_answer is not None and previous_answer != answer:
             raise ValueError(
                 f"Line {line_number}: the same normalized question has different answers; "
@@ -80,7 +90,7 @@ def build_records(input_path: Path) -> tuple[str, list[dict], int]:
             duplicates += 1
             continue
         seen.add(pair)
-        question_answers[normalized_question] = answer
+        question_answers[skill_key] = answer
         source_key = (values["source_name"].strip(), values["origin"].strip(),
                       values["license_or_permission"].strip(), values["collected_on"])
         source = sources.setdefault(source_key, {
@@ -90,7 +100,22 @@ def build_records(input_path: Path) -> tuple[str, list[dict], int]:
         })
         source.setdefault("records", 0)
         source["records"] += 1
-        rendered.append(f"<|user|>\n{question}\n<|assistant|>\n{answer}")
+        source.setdefault("task_counts", {})
+        source["task_counts"][f"{task_type}:{language or 'unspecified'}"] = (
+            source["task_counts"].get(f"{task_type}:{language or 'unspecified'}", 0) + 1
+        )
+        if task_type == "math":
+            prefix = "கணிதப் பயிற்சி: " if language != "en" else "Math exercise: "
+        elif task_type == "code":
+            prefix = "Python coding task: " if language != "en" else "Python coding task: "
+        elif language == "ta":
+            prefix = "தமிழில் பதில் அளி: "
+        elif language == "en":
+            prefix = "Answer in English: "
+        else:
+            prefix = ""
+        rendered_question = prefix + question
+        rendered.append(f"<|user|>\n{rendered_question}\n<|assistant|>\n{answer}")
 
     if not rendered:
         raise ValueError("No usable Q&A records found.")
