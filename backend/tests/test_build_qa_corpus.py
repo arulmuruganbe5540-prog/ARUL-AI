@@ -29,6 +29,26 @@ class BuildQACorpusTests(unittest.TestCase):
             self.assertEqual(sources[0]["records"], 1)
             self.assertEqual(duplicates, 1)
 
+    def test_rejects_same_question_with_conflicting_answers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "qa.jsonl"
+            base = {
+                "question": "தமிழ் என்றால் என்ன?",
+                "answer": "தமிழ் ஒரு மொழி.",
+                "source_name": "எனது சொந்த எழுத்து",
+                "origin": "Original writing by me",
+                "license_or_permission": "I grant permission for ARUL AI training",
+                "collected_on": "2027-01-01",
+            }
+            conflicting = {**base, "answer": "தமிழ் ஒரு நாடு."}
+            path.write_text(
+                json.dumps(base, ensure_ascii=False) + "\\n" +
+                json.dumps(conflicting, ensure_ascii=False) + "\\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "different answers"):
+                build_records(path)
+
     def test_rejects_missing_permission(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "qa.jsonl"
