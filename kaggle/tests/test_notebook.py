@@ -95,6 +95,28 @@ class KaggleNotebookTests(unittest.TestCase):
         self.assertIn("latest.pt", source)
         self.assertIn("tokenizer.json", source)
 
+
+    def test_gpu_worker_notebook_is_private_setup_safe_and_valid(self):
+        path = ROOT / "kaggle" / "ARUL_AI_GPU_Inference_Worker.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(notebook.get("nbformat"), 4)
+        cells = notebook.get("cells", [])
+        source = "\\n".join(
+            "".join(cell.get("source", []))
+            for cell in cells if cell.get("cell_type") == "code"
+        )
+        self.assertIn("torch.cuda.is_available()", source)
+        self.assertIn("git', 'clone", source)
+        self.assertIn("ARUL_GPU_WORKER_TOKEN", "".join(
+            "".join(cell.get("source", []))
+            for cell in cells if cell.get("cell_type") == "markdown"
+        ))
+        self.assertIn("gpu_inference_worker.py", source)
+        self.assertNotIn("Authorization: Bearer", source)
+        for index, cell in enumerate(cells):
+            if cell.get("cell_type") == "code":
+                ast.parse("".join(cell.get("source", [])), filename=f"gpu-worker-cell-{index}")
+
     def test_python_cells_compile_after_removing_ipython_magics(self):
         for index, cell in enumerate(self.notebook.get("cells", [])):
             if cell.get("cell_type") != "code":
