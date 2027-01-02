@@ -91,10 +91,17 @@ next round rather than publishing a misleading score. If no test file is
 attached, the round is explicitly marked `skipped`; no learning score is
 claimed.
 
-The current implementation reports the remediation action but does not
-automatically invent new factual answers or train on failed test questions.
-Targeted remediation requires a separate reviewed training corpus with
-verified answers and permissions. This is deliberate: using the hidden test
-answers as training material would invalidate the next score. Image-to-image,
-video, coding, mathematics, Tamil, and English will need capability-specific
-held-out tasks and metrics; this Q&A evaluator does not certify those tasks.
+The Kaggle notebook can optionally accept a separate `tamil_qa_remedial.jsonl`
+file using the six-field training schema above. If the per-round score is below
+the provisional advance band, it fine-tunes a candidate checkpoint on this
+separate reviewed corpus, records the remediation, and tests the updated model
+in the following round. The original checkpoint is retained in the earlier
+step ZIPs. The combined training/remedial corpus is used for subsequent
+leakage checks. If no remedial file is attached, the report says
+`awaiting_separate_reviewed_data`; it never trains on failed test questions.
+
+The per-round `tamil_qa_test.jsonl` is a progress/development benchmark because
+its scores guide remediation. Keep a separate, untouched final test set for a
+one-time final assessment before claiming mastery. Image-to-image, video,
+coding, mathematics, Tamil, and English will need capability-specific held-out
+tasks and metrics; this Q&A evaluator does not certify those tasks.
