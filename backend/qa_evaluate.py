@@ -90,8 +90,13 @@ def read_test_records(path: Path, training_corpus: Path | None = None) -> list[d
             raise ValueError(
                 "Training corpus has no ARUL Q&A records; cannot verify test-set separation."
             )
-        training_keys = {normalize(question) for question in training_questions}
-        overlap = sorted(set(test_questions) & training_keys)
+        training_keys = [normalize(question) for question in training_questions]
+        # Skill/language training records may add a prefix to the prompt.
+        # Detect the original benchmark question inside those tagged prompts.
+        overlap = sorted({
+            question for question in test_questions
+            if any(question == key or question in key for key in training_keys)
+        })
         if overlap:
             raise ValueError(
                 f"Test set leakage detected: {len(overlap)} normalized question(s) also appear in training data."
