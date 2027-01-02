@@ -277,6 +277,45 @@ class RuntimeHttpTests(unittest.TestCase):
                 self.assertEqual(result.size, (32, 32))
 
     @unittest.skipIf(torch is None, "PyTorch and Pillow are required for media API tests.")
+    @unittest.skipIf(torch is None, "PyTorch and Pillow are required for media API tests.")
+    def test_still_video_upload_and_generation(self):
+        from backend.still_video_train import StillImageVideoNet
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            checkpoint_dir = root / "still-video-model"
+            data_dir = root / "data"
+            checkpoint = root / "best.pt"
+            torch.save({
+                "config": {"task": "single_image_to_video", "size": 32, "base_channels": 4},
+                "architecture": "arul_original_scratch",
+                "model": StillImageVideoNet(4).state_dict(),
+                "epoch": 1,
+            }, checkpoint)
+            buffer = io.BytesIO()
+            with zipfile.ZipFile(buffer, "w") as archive:
+                archive.write(checkpoint, "best.pt")
+            with (
+                patch.object(runtime_api, "MEDIA_STILL_VIDEO_OUTPUT", checkpoint_dir),
+                patch.object(runtime_api, "DATA_DIR", data_dir),
+            ):
+                uploaded = self.client.post(
+                    "/v1/media/still_video/upload",
+                    headers={"Authorization": "Bearer test-secret"},
+                    files={"model_zip": ("arul-still-video.zip", buffer.getvalue(), "application/zip")},
+                )
+                self.assertEqual(uploaded.status_code, 200, uploaded.text)
+                source = io.BytesIO()
+                Image.new("RGB", (40, 40), (80, 120, 160)).save(source, format="PNG")
+                generated = self.client.post(
+                    "/v1/media/still_video/generate?frames=3",
+                    headers={"Authorization": "Bearer test-secret"},
+                    files={"source_image": ("source.png", source.getvalue(), "image/png")},
+                )
+                self.assertEqual(generated.status_code, 200, generated.text)
+                self.assertEqual(generated.headers.get("content-type"), "image/gif")
+                result = Image.open(io.BytesIO(generated.content))
+                self.assertEqual(result.n_frames, 3)
+
     def test_media_upload_rejects_wrong_task_checkpoint(self):
         from backend.still_video_train import StillImageVideoNet
         with tempfile.TemporaryDirectory() as tmp:
