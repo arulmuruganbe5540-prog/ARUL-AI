@@ -19,4 +19,4 @@ jobs:
         with:
           python-version: "3.11"
       - name: Run corpus preparation tests
-        run: python -m unittest backend.tests.test_prepare_training_corpus -v
+        run: python -m unittest discover -s backend/tests -p 'test_*.py' -v
