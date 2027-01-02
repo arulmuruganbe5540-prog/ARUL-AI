@@ -573,7 +573,7 @@ def model_capability_evaluate(request: CapabilityEvaluationRequest, authorizatio
         with tempfile.TemporaryDirectory(prefix="arul-capability-test-") as tmp:
             test_path = Path(tmp) / "capability.jsonl"
             test_path.write_text(
-                "\\n".join(json.dumps(item, ensure_ascii=False) for item in record_dicts),
+                "\n".join(json.dumps(item, ensure_ascii=False) for item in record_dicts),
                 encoding="utf-8",
             )
             records = read_task_records(test_path, training_corpus)
