@@ -1,8 +1,8 @@
-"""Private local control API for the ARUL-owned training script.
+"""Authenticated control API for the ARUL-owned training and fine-tuning runtime.
 
-This API never accepts or executes arbitrary user-supplied Python. It can only
-launch backend/train_from_scratch.py with validated numeric parameters and the
-fixed data/tamil_corpus.txt input. Bind to localhost; do not expose publicly.
+The API never executes arbitrary uploaded Python. It launches only fixed ARUL
+training scripts with validated numeric parameters and fixed storage paths.
+Expose it only behind HTTPS with a strong bearer token and restricted CORS.
 """
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ V17_TRAINER = ROOT / "backend" / "finetune_checkpoint.py"
 V17_LOG_FILE = V17_OUTPUT / "runtime.log"
 TOKEN = os.environ.get("ARUL_RUNTIME_TOKEN", "")
 
-app = FastAPI(title="ARUL Private Training Runtime", version="0.2.0")
+app = FastAPI(title="ARUL Private Training Runtime", version="0.3.0")
 _allowed_origins = [item.strip() for item in os.environ.get("ARUL_ALLOWED_ORIGINS", "").split(",") if item.strip()]
 if _allowed_origins:
     app.add_middleware(CORSMiddleware, allow_origins=_allowed_origins, allow_credentials=False, allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Authorization", "Content-Type"])
@@ -131,14 +131,15 @@ def _validate_runtime_test_records(records: list[QARecord], training_corpus: Pat
         flags=re.DOTALL,
     )
     if not training_questions:
-        raise ValueError("Training corpus has no ARUL Q&A records; cannot verify held-out test separation.")
+        # Fine-tuning may use plain explanatory paragraphs rather than role-tagged Q&A.
+        training_questions = [training_text]
     test_questions = [normalize(record.question) for record in records]
     if any(not question for question in test_questions):
         raise ValueError("Test questions must contain readable text after normalization.")
     if len(set(test_questions)) != len(test_questions):
         raise ValueError("Test set contains duplicate questions after normalization.")
-    training_keys = {normalize(question) for question in training_questions}
-    overlap = set(test_questions) & training_keys
+    training_keys = [normalize(question) for question in training_questions]
+    overlap = [question for question in test_questions if any(question == key or question in key for key in training_keys)]
     if overlap:
         raise ValueError("Test set leakage detected: " + str(len(overlap)) + " question(s) also appear in training data.")
     for index, record in enumerate(records, 1):
@@ -456,13 +457,23 @@ def model_generate(request: GenerateRequest, authorization: Optional[str] = Head
 def model_evaluate(request: QAEvaluationRequest, authorization: Optional[str] = Header(default=None)):
     """Evaluate the local ARUL checkpoint against a small held-out Q&A set."""
     require_token(authorization)
-    best_checkpoint = OUTPUT / "best.pt"
-    checkpoint = best_checkpoint if best_checkpoint.is_file() else OUTPUT / "latest.pt"
-    tokenizer_path = OUTPUT / "tokenizer.json"
+    v17_best = V17_OUTPUT / "best.pt"
+    v17_latest = V17_OUTPUT / "latest.pt"
+    if v17_best.is_file() or v17_latest.is_file():
+        checkpoint = v17_best if v17_best.is_file() else v17_latest
+        tokenizer_path = V17_OUTPUT / "tokenizer.json"
+        training_corpus = V17_CORPUS
+        model_family = "arul-v17-finetuned"
+    else:
+        best_checkpoint = OUTPUT / "best.pt"
+        checkpoint = best_checkpoint if best_checkpoint.is_file() else OUTPUT / "latest.pt"
+        tokenizer_path = OUTPUT / "tokenizer.json"
+        training_corpus = CORPUS
+        model_family = "arul-scratch-v2"
     if not checkpoint.is_file() or not tokenizer_path.is_file():
         raise HTTPException(status_code=404, detail="ARUL checkpoint/tokenizer not found. Train the model first.")
     try:
-        _validate_runtime_test_records(request.records)
+        _validate_runtime_test_records(request.records, training_corpus)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     torch = _torch_runtime()
@@ -499,7 +510,7 @@ def model_evaluate(request: QAEvaluationRequest, authorization: Optional[str] = 
         record_dicts = [r.model_dump() if hasattr(r, "model_dump") else r.dict() for r in request.records]
         test_bytes = json.dumps(record_dicts, ensure_ascii=False, sort_keys=True).encode("utf-8")
         return {
-            "project": "ARUL AI", "checkpoint": checkpoint.name,
+            "project": "ARUL AI", "model_family": model_family, "checkpoint": checkpoint.name,
             "checkpoint_step": state.get("step"),
             "test_file_sha256": hashlib.sha256(test_bytes).hexdigest(),
             "tokenizer_sha256": tokenizer_hash, "device": device,
