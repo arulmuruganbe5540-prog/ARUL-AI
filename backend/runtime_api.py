@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 
 from backend.data_quality import inspect_corpus
 from backend.gpu_bridge import GPUJobBroker
+from backend import checkpoint_storage
 import hashlib
 import hmac
 import json
@@ -1035,3 +1036,99 @@ def complete_gpu_job(job_id: str, result: GPUWorkerResult, authorization: Option
     if not updated:
         raise HTTPException(status_code=404, detail="GPU job is no longer active.")
     return {"accepted": True, "job_id": job_id}
+
+
+@app.get("/v1/checkpoints/storage/status")
+def checkpoint_storage_status(authorization: Optional[str] = Header(default=None)):
+    """Report whether private durable checkpoint storage is configured, without exposing secrets."""
+    require_token(authorization)
+    configured = checkpoint_storage.storage_configured()
+    return {
+        "configured": configured,
+        "provider": "private_s3_compatible" if configured else None,
+        "private_bucket_required": True,
+        "automatic_upload_enabled": configured,
+        "note": "Durable storage remains disabled until all private object-storage settings are added to the runtime environment.",
+    }
+
+
+@app.post("/v1/checkpoints/approved")
+async def upload_approved_checkpoint(
+    checkpoint_zip: UploadFile = File(...),
+    authorization: Optional[str] = Header(default=None),
+):
+    """Accept only a signed-off v17 continuation ZIP from the private Kaggle worker."""
+    require_gpu_worker(authorization)
+    if not checkpoint_storage.storage_configured():
+        raise HTTPException(status_code=503, detail="Private checkpoint storage is not configured on this runtime.")
+    if not checkpoint_zip.filename or not checkpoint_zip.filename.lower().endswith(".zip"):
+        raise HTTPException(status_code=400, detail="Upload an approved ARUL checkpoint ZIP.")
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(prefix="arul-approved-", suffix=".zip", delete=False) as handle:
+            temporary_path = Path(handle.name)
+            total = 0
+            while True:
+                chunk = await checkpoint_zip.read(1024 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > checkpoint_storage.MAX_ARCHIVE_BYTES:
+                    raise HTTPException(status_code=413, detail="Approved checkpoint ZIP exceeds the 350 MB limit.")
+                handle.write(chunk)
+        try:
+            metadata = checkpoint_storage.validate_approved_archive(temporary_path)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        object_id = f"step-{metadata['step']}-{uuid.uuid4().hex[:16]}"
+        try:
+            checkpoint_storage.upload_approved_checkpoint(temporary_path, object_id, metadata)
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Private checkpoint storage upload failed: {type(exc).__name__}.") from exc
+        return {
+            "uploaded": True,
+            "object_id": object_id,
+            "step": metadata["step"],
+            "round": metadata.get("round"),
+            "checkpoint_sha256": metadata["checkpoint_sha256"],
+            "tokenizer_sha256": metadata["tokenizer_sha256"],
+            "durable_storage": True,
+        }
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        await checkpoint_zip.close()
+
+
+@app.get("/v1/checkpoints/approved")
+def list_approved_checkpoints(authorization: Optional[str] = Header(default=None)):
+    require_token(authorization)
+    if not checkpoint_storage.storage_configured():
+        raise HTTPException(status_code=503, detail="Private checkpoint storage is not configured on this runtime.")
+    try:
+        items = checkpoint_storage.list_approved_checkpoints()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Private checkpoint storage listing failed: {type(exc).__name__}.") from exc
+    return {"items": items, "count": len(items), "durable_storage": True}
+
+
+@app.get("/v1/checkpoints/approved/{object_id}/download")
+def download_approved_checkpoint(object_id: str, authorization: Optional[str] = Header(default=None)):
+    require_token(authorization)
+    if not checkpoint_storage.storage_configured():
+        raise HTTPException(status_code=503, detail="Private checkpoint storage is not configured on this runtime.")
+    if not checkpoint_storage.OBJECT_ID_RE.fullmatch(object_id):
+        raise HTTPException(status_code=400, detail="Invalid checkpoint object ID.")
+    with tempfile.NamedTemporaryFile(prefix="arul-checkpoint-download-", suffix=".zip", delete=False) as handle:
+        temporary_path = Path(handle.name)
+    try:
+        checkpoint_storage.download_approved_checkpoint(object_id, temporary_path)
+    except Exception as exc:
+        temporary_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=404, detail="Approved checkpoint could not be retrieved from private storage.") from exc
+    return FileResponse(
+        temporary_path,
+        media_type="application/zip",
+        filename=f"arul_{object_id}.zip",
+        background=BackgroundTask(lambda: temporary_path.unlink(missing_ok=True)),
+    )
