@@ -139,7 +139,7 @@ class KaggleNotebookTests(unittest.TestCase):
         self.assertIn("durable_checkpoint_zip", source)
         self.assertIn("ARUL_GPU_WORKER_TOKEN", source)
         self.assertIn("original v17 ZIP", source)
-        self.assertIn("mுந்தைய பயிற்சியில் தேர்ச்சி பெற்ற Checkpoint", source)
+        self.assertIn("முந்தைய பயிற்சியில் தேர்ச்சி பெற்ற Checkpoint", source)
 
     def test_scheduled_training_workflow_is_gated_and_uses_private_gpu_kernel(self):
         workflow = (ROOT / ".github" / "workflows" / "kaggle-scheduled-training.yml").read_text(encoding="utf-8")
