@@ -29,10 +29,19 @@ class RuntimeHttpTests(unittest.TestCase):
         self.client.close()
         self.token_patch.stop()
 
-    def test_health_is_public_and_reports_no_arbitrary_execution(self):
-        response = self.client.get("/health")
+    def test_root_route_explains_runtime_is_an_api(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["health"], "/health")
+        self.assertFalse(response.json()["arbitrary_code_execution"])
+
+    def test_health_is_public_and_reports_compute_availability(self):
+        with patch.object(runtime_api, "_torch_runtime", return_value=None):
+            response = self.client.get("/health")
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.json()["arbitrary_code_execution"])
+        self.assertFalse(response.json()["capabilities"]["model_compute_available"])
+        self.assertEqual(response.json()["capabilities"]["device"], "unavailable")
 
     def test_status_requires_bearer_token(self):
         response = self.client.get("/v1/training/status")
@@ -50,6 +59,28 @@ class RuntimeHttpTests(unittest.TestCase):
                 "/v1/training/status", headers={"Authorization": "Bearer test-secret"}
             )
         self.assertEqual(response.status_code, 200)
+
+    def test_training_start_fails_clearly_without_pytorch(self):
+        with patch.object(runtime_api, "_torch_runtime", return_value=None), patch.object(runtime_api.subprocess, "Popen") as popen:
+            response = self.client.post(
+                "/v1/training/start",
+                headers={"Authorization": "Bearer test-secret"},
+                json={"steps": 1},
+            )
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("Kaggle GPU notebook", response.json()["detail"])
+        popen.assert_not_called()
+
+    def test_v17_training_start_fails_clearly_without_pytorch(self):
+        with patch.object(runtime_api, "_torch_runtime", return_value=None), patch.object(runtime_api.subprocess, "Popen") as popen:
+            response = self.client.post(
+                "/v1/training/v17/start",
+                headers={"Authorization": "Bearer test-secret"},
+                json={"steps": 1},
+            )
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("Kaggle GPU notebook", response.json()["detail"])
+        popen.assert_not_called()
 
     def test_quality_endpoint_requires_token_and_returns_report(self):
         with patch.object(runtime_api, "inspect_corpus", return_value={
@@ -276,7 +307,6 @@ class RuntimeHttpTests(unittest.TestCase):
                 result = Image.open(io.BytesIO(generated.content))
                 self.assertEqual(result.size, (32, 32))
 
-    @unittest.skipIf(torch is None, "PyTorch and Pillow are required for media API tests.")
     @unittest.skipIf(torch is None, "PyTorch and Pillow are required for media API tests.")
     def test_still_video_upload_and_generation(self):
         from backend.still_video_train import StillImageVideoNet
