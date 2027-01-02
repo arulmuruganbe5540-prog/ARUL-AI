@@ -21,7 +21,7 @@ def save_tensor(tensor: torch.Tensor, path: Path):
 
 
 def load_model(checkpoint: Path, task: str, device: str):
-    state = torch.load(checkpoint, map_location=device, weights_only=False)
+    state = torch.load(checkpoint, map_location=device, weights_only=True)
     config = state.get("config", {})
     expected = "image_to_image" if task == "image" else "video_next_frame_prediction"
     if config.get("task") != expected or state.get("architecture") != "arul_original_scratch":
