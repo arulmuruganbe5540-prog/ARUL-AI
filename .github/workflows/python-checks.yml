@@ -11,6 +11,7 @@ on:
       - "requirements-runtime.txt"
       - "requirements-ci.txt"
       - ".github/workflows/python-checks.yml"
+      - ".github/workflows/kaggle-training.yml"
   pull_request:
     paths:
       - "backend/**"
