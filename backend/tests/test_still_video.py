@@ -44,6 +44,18 @@ class StillVideoTests(unittest.TestCase):
             self.assertGreater(float(time_value), 0)
             self.assertLessEqual(float(time_value), 1)
 
+    def test_single_clip_holdout_preserves_late_timestamps(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for frame in range(10):
+                self.write_frame(root / "one-clip" / f"{frame:03d}.png", 10 + frame * 20)
+            train_set = StillVideoDataset(root, 32, "train")
+            validation_set = StillVideoDataset(root, 32, "validation")
+            train_times = [float(train_set[i][1]) for i in range(len(train_set))]
+            validation_times = [float(validation_set[i][1]) for i in range(len(validation_set))]
+            self.assertLess(max(train_times), min(validation_times))
+            self.assertGreater(min(validation_times), 0.5)
+
     def test_train_and_generate_gif_from_one_still(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
