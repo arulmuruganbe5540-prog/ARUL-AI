@@ -42,4 +42,5 @@ assert.ok(scripts[0].includes('api("/v1/training/v17/start"'), "Cloud Lab must s
 assert.ok(scripts[0].includes('api("/v1/model/evaluate"'), "Cloud Lab must call the Q&A evaluation runtime endpoint");
 assert.ok(scripts[0].includes('api("/v1/model/evaluate/capabilities"'), "Cloud Lab must call the capability evaluation runtime endpoint");
 assert.ok(scripts[0].includes("split(/\\r?\\n/)"), "JSONL upload handlers must split CRLF and LF lines");
+assert.ok(scripts[0].includes("record.language=item.language"), "Cloud Lab must preserve Tamil/English benchmark labels");
 console.log("Cloud Lab inline JavaScript syntax, DOM IDs, runtime routes, and report viewers: OK");
