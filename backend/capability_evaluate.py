@@ -119,20 +119,23 @@ def read_task_records(path: Path, training_corpus: Path | None = None) -> list[d
         if not isinstance(item, dict):
             raise ValueError(f"Line {line_number}: expected an object.")
         task_type = item.get("task_type")
+        language = item.get("language") or ""
         question, expected = item.get("question"), item.get("expected_answer")
         if task_type not in TASK_TYPES:
             raise ValueError(f"Line {line_number}: task_type must be one of {sorted(TASK_TYPES)}.")
+        if language not in {"", "ta", "en"}:
+            raise ValueError(f"Line {line_number}: language must be ta or en.")
         if not isinstance(question, str) or not question.strip():
             raise ValueError(f"Line {line_number}: question is required.")
         if not isinstance(expected, str) or not expected.strip():
             raise ValueError(f"Line {line_number}: expected_answer is required.")
         if any(marker in question or marker in expected for marker in ("<|user|>", "<|assistant|>")):
             raise ValueError(f"Line {line_number}: reserved ARUL role marker found.")
-        key = (task_type, normalize(question))
+        key = (task_type, language, normalize(question))
         if key in seen:
             raise ValueError(f"Line {line_number}: duplicate task question.")
         seen.add(key)
-        record = {"task_type": task_type, "question": question.strip(),
+        record = {"task_type": task_type, "language": language, "question": question.strip(),
                   "expected_answer": expected.strip()}
         if task_type == "math":
             record["tolerance"] = str(item.get("tolerance", "0"))
@@ -225,16 +228,18 @@ def main() -> None:
                                     record.get("tolerance", "0"))
         results.append({"case": index, **record, "prediction": prediction, **score})
     summary = {}
-    for task_type in sorted(TASK_TYPES):
-        group = [r for r in results if r["task_type"] == task_type]
-        if group:
-            supported = [r for r in group if r.get("passed") is not None]
-            summary[task_type] = {
-                "cases": len(group),
-                "supported_cases": len(supported),
-                "pass_rate": round(sum(bool(r["passed"]) for r in supported) / len(supported), 4) if supported else None,
-                "unsupported_cases": len(group) - len(supported),
-            }
+    groups = defaultdict(list)
+    for item in results:
+        group_key = item["task_type"] + ("_" + item["language"] if item.get("language") else "")
+        groups[group_key].append(item)
+    for group_key, group in sorted(groups.items()):
+        supported = [r for r in group if r.get("passed") is not None]
+        summary[group_key] = {
+            "cases": len(group),
+            "supported_cases": len(supported),
+            "pass_rate": round(sum(bool(r["passed"]) for r in supported) / len(supported), 4) if supported else None,
+            "unsupported_cases": len(group) - len(supported),
+        }
     report = {
         "project": "ARUL AI",
         "checkpoint": str(checkpoint_path),
