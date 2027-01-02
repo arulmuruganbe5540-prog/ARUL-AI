@@ -249,7 +249,8 @@ document.getElementById("uploadMediaModel").onclick=async()=>{
   if(file.size>300*1024*1024)throw new Error("Checkpoint ZIP 300 MB-க்கு குறைவாக இருக்க வேண்டும்.");
   const form=new FormData();form.append("model_zip",file);
   mediaState.textContent="மாடல் சரிபார்த்து இணைக்கிறது…";
-  const result=await api("/v1/media/"+mediaTask.value+"/upload",{method:"POST",body:form});
+  const uploadEndpoint=mediaTask.value==="image"?"/v1/media/image/upload":"/v1/media/still_video/upload";
+  const result=await api(uploadEndpoint,{method:"POST",body:form});
   mediaState.textContent="ARUL மாடல் இணைக்கப்பட்டது";
   mediaOutput.textContent=JSON.stringify(result,null,2);
  }catch(e){mediaState.textContent="மாடல் இணைப்பு தோல்வி";mediaOutput.textContent=e.message;}
