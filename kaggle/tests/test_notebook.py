@@ -96,6 +96,15 @@ class KaggleNotebookTests(unittest.TestCase):
         self.assertIn("tokenizer.json", source)
 
 
+    def test_training_notebook_requires_verified_v17_checkpoint_by_default(self):
+        source = "\\n".join(self.cells)
+        self.assertIn("ALLOW_SCRATCH_TRAINING = False", source)
+        self.assertIn("v17 checkpoint ZIP கிடைக்கவில்லை", source)
+        self.assertIn("expected_v17_config", source)
+        self.assertIn("'step', 0)) < 4900", source)
+        self.assertIn("tokenizer fingerprint mismatch", source)
+        self.assertIn("refusing accidental older model", source)
+
     def test_gpu_worker_notebook_is_private_setup_safe_and_valid(self):
         path = ROOT / "kaggle" / "ARUL_AI_GPU_Inference_Worker.ipynb"
         notebook = json.loads(path.read_text(encoding="utf-8"))
