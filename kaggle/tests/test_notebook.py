@@ -95,7 +95,7 @@ class KaggleNotebookTests(unittest.TestCase):
             for line in cell.get("source", []):
                 stripped = line.lstrip()
                 if stripped.startswith("%") or stripped.startswith("!"):
-                    lines.append(line[:len(line) - len(stripped)] + "pass\\n")
+                    lines.append(line[:len(line) - len(stripped)] + "pass\n")
                     continue
                 lines.append(line)
             source = "".join(lines)
