@@ -20,6 +20,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from backend.data_quality import inspect_corpus
+from backend.gpu_bridge import GPUJobBroker
 import hashlib
 import hmac
 import json
@@ -27,7 +28,7 @@ import tempfile
 import zipfile
 import uuid
 from io import BytesIO
-from fastapi import UploadFile, File
+from fastapi import UploadFile, File, Response
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
@@ -49,6 +50,8 @@ MEDIA_STILL_VIDEO_OUTPUT = MODEL_DIR / "arul-media-still-video"
 MEDIA_UPLOAD_LIMIT = 15 * 1024 * 1024
 MEDIA_MAX_PIXELS = 20_000_000
 TOKEN = os.environ.get("ARUL_RUNTIME_TOKEN", "")
+GPU_WORKER_TOKEN = os.environ.get("ARUL_GPU_WORKER_TOKEN", "")
+GPU_JOB_BROKER = GPUJobBroker(max_pending=8, ttl_seconds=180)
 
 app = FastAPI(title="ARUL Private Training Runtime", version="0.3.0")
 _allowed_origins = [item.strip() for item in os.environ.get("ARUL_ALLOWED_ORIGINS", "").split(",") if item.strip()]
@@ -60,6 +63,21 @@ _last_output = ""
 _last_error = ""
 _active_mode = "idle"
 LOG_FILE = OUTPUT / "runtime.log"
+
+
+class GPUJobRequest(BaseModel):
+    prompt: str = Field(min_length=1, max_length=2000)
+    max_new_tokens: int = Field(default=100, ge=1, le=256)
+    temperature: float = Field(default=0.7, gt=0.05, le=2.0)
+    top_k: int = Field(default=40, ge=0, le=200)
+
+
+class GPUWorkerResult(BaseModel):
+    text: Optional[str] = Field(default=None, max_length=12000)
+    error: Optional[str] = Field(default=None, max_length=500)
+    device: Optional[str] = Field(default=None, max_length=80)
+    model_family: Optional[str] = Field(default=None, max_length=80)
+    checkpoint_step: Optional[int] = Field(default=None, ge=0)
 
 
 class GenerateRequest(BaseModel):
@@ -941,3 +959,79 @@ def model_capability_evaluate(request: CapabilityEvaluationRequest, authorizatio
         }
     except (OSError, ValueError, KeyError, RuntimeError) as exc:
         raise HTTPException(status_code=500, detail=f"ARUL capability evaluation failed: {exc}") from exc
+
+
+def require_gpu_worker(authorization: Optional[str]) -> None:
+    """Authenticate the private Kaggle worker with a credential separate from browser access."""
+    if not GPU_WORKER_TOKEN:
+        raise HTTPException(status_code=503, detail="GPU worker is not configured.")
+    expected = ("Bearer " + GPU_WORKER_TOKEN).encode("utf-8")
+    supplied = authorization.encode("utf-8") if isinstance(authorization, str) else b""
+    if not hmac.compare_digest(supplied, expected):
+        raise HTTPException(status_code=401, detail="Invalid GPU worker credential.")
+
+
+@app.get("/v1/gpu/status")
+def gpu_bridge_status(authorization: Optional[str] = Header(default=None)):
+    require_token(authorization)
+    return {
+        "configured": bool(GPU_WORKER_TOKEN),
+        "mode": "ephemeral_kaggle_worker",
+        "availability": "worker_may_be_offline",
+        "queue_ttl_seconds": GPU_JOB_BROKER.ttl_seconds,
+        "max_pending": GPU_JOB_BROKER.max_pending,
+        "note": "Kaggle GPU is available only while the user's private notebook worker is actively running.",
+    }
+
+
+@app.post("/v1/gpu/jobs")
+def create_gpu_job(request: GPUJobRequest, authorization: Optional[str] = Header(default=None)):
+    require_token(authorization)
+    if not GPU_WORKER_TOKEN:
+        raise HTTPException(status_code=503, detail="Kaggle GPU worker is not configured on this runtime.")
+    try:
+        return GPU_JOB_BROKER.submit({
+            "prompt": request.prompt,
+            "max_new_tokens": request.max_new_tokens,
+            "temperature": request.temperature,
+            "top_k": request.top_k,
+        })
+    except RuntimeError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+
+
+@app.get("/v1/gpu/jobs/{job_id}")
+def get_gpu_job(job_id: str, authorization: Optional[str] = Header(default=None)):
+    require_token(authorization)
+    job = GPU_JOB_BROKER.status(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="GPU job expired, was lost on runtime restart, or does not exist.")
+    return job
+
+
+@app.get("/v1/gpu/worker/next")
+def claim_gpu_job(authorization: Optional[str] = Header(default=None)):
+    require_gpu_worker(authorization)
+    job = GPU_JOB_BROKER.claim()
+    if job is None:
+        return Response(status_code=204)
+    return job
+
+
+@app.post("/v1/gpu/worker/jobs/{job_id}/result")
+def complete_gpu_job(job_id: str, result: GPUWorkerResult, authorization: Optional[str] = Header(default=None)):
+    require_gpu_worker(authorization)
+    if result.error:
+        updated = GPU_JOB_BROKER.fail(job_id, result.error)
+    elif result.text:
+        updated = GPU_JOB_BROKER.complete(job_id, {
+            "text": result.text,
+            "device": result.device or "cuda",
+            "model_family": result.model_family or "arul-v17",
+            "checkpoint_step": result.checkpoint_step,
+        })
+    else:
+        raise HTTPException(status_code=422, detail="Worker result must contain text or an error.")
+    if not updated:
+        raise HTTPException(status_code=404, detail="GPU job is no longer active.")
+    return {"accepted": True, "job_id": job_id}
