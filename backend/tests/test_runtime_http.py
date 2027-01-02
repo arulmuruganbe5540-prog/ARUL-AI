@@ -70,6 +70,18 @@ class RuntimeHttpTests(unittest.TestCase):
                 runtime_api._validate_runtime_test_records([record], corpus)
             self.assertIn("leakage detected", str(caught.exception))
 
+    def test_runtime_qa_evaluation_rejects_blank_normalized_question(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            corpus = Path(tmp) / "training.txt"
+            corpus.write_text(
+                "<|user|>\\nபூமி என்றால் என்ன?\\n<|assistant|>\\nகோள்.\\n",
+                encoding="utf-8",
+            )
+            record = runtime_api.QARecord(question=" !!! ", expected_answer="பதில்")
+            with self.assertRaises(ValueError) as caught:
+                runtime_api._validate_runtime_test_records([record], corpus)
+            self.assertIn("readable text", str(caught.exception))
+
     def test_runtime_qa_evaluation_rejects_duplicate_questions(self):
         with tempfile.TemporaryDirectory() as tmp:
             corpus = Path(tmp) / "training.txt"
