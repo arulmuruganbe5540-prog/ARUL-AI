@@ -179,9 +179,34 @@ def require_token(authorization: Optional[str]) -> None:
         raise HTTPException(status_code=401, detail="Invalid runtime token.")
 
 
+@app.get("/")
+def runtime_root():
+    """Human-readable service landing response; the runtime is an API, not a website."""
+    return {
+        "service": "arul-private-training-runtime",
+        "status": "online",
+        "health": "/health",
+        "api_docs": "/docs",
+        "arbitrary_code_execution": False,
+    }
+
+
 @app.get("/health")
 def health():
-    return {"service": "arul-private-training-runtime", "status": "ready", "arbitrary_code_execution": False}
+    torch = _torch_runtime()
+    return {
+        "service": "arul-private-training-runtime",
+        "status": "ready",
+        "arbitrary_code_execution": False,
+        "capabilities": {
+            "model_compute_available": torch is not None,
+            "media_inference_available": torch is not None,
+            "device": (
+                "cuda" if torch is not None and torch.cuda.is_available()
+                else "cpu" if torch is not None else "unavailable"
+            ),
+        },
+    }
 
 
 @app.get("/v1/training/status")
@@ -228,6 +253,11 @@ def data_quality_report(authorization: Optional[str] = Header(default=None)):
 def start_training(request: TrainingRequest, authorization: Optional[str] = Header(default=None)):
     global _process, _last_output, _last_error, _active_mode
     require_token(authorization)
+    if _torch_runtime() is None:
+        raise HTTPException(
+            status_code=503,
+            detail="PyTorch is not installed in this lightweight runtime. Run training on the Kaggle GPU notebook, then upload the resulting checkpoint.",
+        )
     with _lock:
         if _process is not None and _process.poll() is None:
             raise HTTPException(status_code=409, detail="A training run is already active.")
@@ -367,6 +397,11 @@ async def upload_v17_training_inputs(
 def start_v17_finetuning(request: FineTuneRequest, authorization: Optional[str] = Header(default=None)):
     global _process, _last_output, _last_error, _active_mode
     require_token(authorization)
+    if _torch_runtime() is None:
+        raise HTTPException(
+            status_code=503,
+            detail="PyTorch is not installed in this lightweight runtime. Run fine-tuning on the Kaggle GPU notebook.",
+        )
     with _lock:
         if _process is not None and _process.poll() is None:
             raise HTTPException(status_code=409, detail="A training run is already active.")
