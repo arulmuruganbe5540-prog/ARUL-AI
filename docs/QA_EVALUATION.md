@@ -115,7 +115,7 @@ each training round. Every record has `task_type`, `question`, and
 `expected_answer`; `task_type` is one of `math`, `code`, `text`,
 `image`, or `video`. Math records may set a non-negative decimal
 `tolerance`. See `backend/capability_evaluate.py` for the schema and
-scoring details.
+scoring details. The machine-readable record schema is\n\`data/schemas/capability_test.schema.json\`.
 
 - Math: compare a single extracted numeric answer within the declared absolute tolerance; reasoning is not verified.
 - Python: parse and compare AST structure, ignoring whitespace; generated code is never executed. This is not a functional unit test.
