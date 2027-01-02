@@ -114,6 +114,17 @@ class KaggleNotebookTests(unittest.TestCase):
         self.assertIn("'promotion_blocked': True", source)
         self.assertIn("Existing verified checkpoint is preserved", source)
 
+    def test_training_publishes_only_approved_resume_bundles(self):
+        notebook = json.loads((ROOT / "kaggle" / "ARUL_AI_Kaggle_Import.ipynb").read_text(encoding="utf-8"))
+        source = "\\n".join("".join(cell.get("source", [])) for cell in notebook.get("cells", []))
+        self.assertIn("def publish_approved_checkpoint(round_number, evaluation)", source)
+        self.assertIn("'status': 'approved_for_continuation'", source)
+        self.assertIn("checkpoint_sha256", source)
+        self.assertIn("tokenizer_sha256", source)
+        self.assertIn("publish_approved_checkpoint(round_number, round_evaluation)", source)
+        self.assertIn("approved_checkpoint_dir / 'latest.pt'", source)
+        self.assertIn("arul_latest_approved_checkpoint.zip", source)
+
     def test_gpu_worker_notebook_is_private_setup_safe_and_valid(self):
         path = ROOT / "kaggle" / "ARUL_AI_GPU_Inference_Worker.ipynb"
         notebook = json.loads(path.read_text(encoding="utf-8"))
