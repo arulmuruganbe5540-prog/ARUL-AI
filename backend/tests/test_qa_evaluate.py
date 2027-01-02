@@ -43,6 +43,44 @@ class QAEvaluationMetricTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "reserved ARUL role markers"):
                 read_test_records(path)
 
+    def test_rejects_duplicate_test_questions_after_normalization(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "test.jsonl"
+            records = [
+                {"question": "தமிழ் என்றால் என்ன?", "expected_answer": "தமிழ் மொழி."},
+                {"question": "தமிழ் என்றால் என்ன", "expected_answer": "ஒரு மொழி."},
+            ]
+            path.write_text("\\n".join(json.dumps(item, ensure_ascii=False) for item in records), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "duplicate questions"):
+                read_test_records(path)
+
+    def test_rejects_training_test_question_overlap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            test_path = Path(tmp) / "test.jsonl"
+            train_path = Path(tmp) / "train.txt"
+            test_path.write_text(
+                json.dumps({"question": "தமிழ் என்றால் என்ன?", "expected_answer": "தமிழ் மொழி."}, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            train_path.write_text(
+                "<|user|>\\nதமிழ் என்றால் என்ன\\n<|assistant|>\\nதமிழ் ஒரு மொழி.\\n\\n"
+                "<|user|>\\nவேறு கேள்வி என்ன?\\n<|assistant|>\\nபதில்.", encoding="utf-8"
+            )
+            with self.assertRaisesRegex(ValueError, "leakage detected"):
+                read_test_records(test_path, train_path)
+
+    def test_rejects_non_qa_training_corpus_for_leakage_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            test_path = Path(tmp) / "test.jsonl"
+            train_path = Path(tmp) / "train.txt"
+            test_path.write_text(
+                json.dumps({"question": "தமிழ் என்றால் என்ன?", "expected_answer": "தமிழ் மொழி."}, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            train_path.write_text("சாதாரண உரை மட்டும்", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "cannot verify test-set separation"):
+                read_test_records(test_path, train_path)
+
     def test_rejects_malformed_jsonl(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "test.jsonl"
