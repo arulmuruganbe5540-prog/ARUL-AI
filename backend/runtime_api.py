@@ -602,7 +602,10 @@ def model_capability_evaluate(request: CapabilityEvaluationRequest, authorizatio
         model.eval()
         results = []
         for index, record in enumerate(records, 1):
-            prediction = greedy_generate(model, tokenizer, record["question"], request.max_new_tokens, device)
+            if record["task_type"] in {"image", "video"}:
+                prediction = ""
+            else:
+                prediction = greedy_generate(model, tokenizer, record["question"], request.max_new_tokens, device)
             score = evaluate_prediction(
                 record["task_type"], prediction, record["expected_answer"],
                 record.get("tolerance", "0"),
