@@ -72,6 +72,8 @@ class StillVideoTests(unittest.TestCase):
             gif = generate(out / "best.pt", source, root / "generated", 3, "cpu")
             self.assertTrue(gif.is_file())
             self.assertTrue((root / "generated" / "frame_0002.png").is_file())
+            with Image.open(source) as original, Image.open(root / "generated" / "frame_0000.png") as first:
+                self.assertEqual(first.getpixel((0, 0)), original.getpixel((0, 0)))
 
     def test_invalid_checkpoint_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
