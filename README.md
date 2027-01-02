@@ -48,6 +48,8 @@ A genuinely original foundation model requires large amounts of lawful training 
 - [ ] Collect and validate an original, rights-cleared Tamil corpus
 - [ ] Run the first small training experiment on an available free GPU
 - [ ] Evaluate and improve ARUL's own model
+- [x] Add per-round held-out Q&A evaluation, old-topic retention tracking, and optional separate remedial fine-tuning to the Kaggle runner
+- [ ] Attach reviewed development, retention, remedial, and untouched final Q&A datasets; execute and inspect a real Kaggle run
 - [ ] Build backend inference and knowledge services
 - [ ] Research original image, video, and voice models when compute and data permit
 
