@@ -54,10 +54,24 @@
 <div class="titlebar"><div><b>பல்துறைத் திறன் தேர்வு — ARUL</b><div class="tiny">கணிதம், Python code, தமிழ்/ஆங்கில உரை benchmark-ஐ Runtime checkpoint-ல் சோதிக்கவும்.</div></div><span class="status" id="capabilityRuntimeState">தயார்</span></div>
 <label style="display:block;margin-top:12px">Capability Test JSONL<input id="capabilityRuntimeFile" type="file" accept=".jsonl,.txt,application/json" style="display:block;width:100%;margin-top:8px"></label>
 <div class="toolbar"><button class="btn primary" id="runCapabilityEvaluation">பல்துறைத் தேர்வு செய்</button></div>
-<div class="tiny">ஒவ்வொரு வரியிலும் task_type (text/math/code/image/video), question, expected_answer இருக்க வேண்டும். கணிதத்தில் tolerance விருப்பமானது. Python code இயக்கப்படாது; syntax tree மட்டும் ஒப்பிடப்படும். Image/Video இன்னும் ஆதரிக்கப்படவில்லை எனத் தெளிவாகக் காட்டப்படும்.</div>
+<div class="tiny">ஒவ்வொரு வரியிலும் task_type (text/math/code/image/video), question, expected_answer இருக்க வேண்டும். கணிதத்தில் tolerance விருப்பமானது. Python code இயக்கப்படாது; syntax tree மட்டும் ஒப்பிடப்படும். இந்த உரை benchmark-ல் image/video இன்னும் ஆதரிக்கப்படாது; கீழே தனி ARUL media inference வசதி உள்ளது.</div>
 <div class="grid" id="capabilityRuntimeSummary" style="margin-top:12px"></div>
 <div id="capabilityRuntimeCases"></div>
 <pre id="capabilityRuntimeOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1422;padding:12px;border-radius:8px;min-height:60px">தனி capability JSONL test file தேர்வு செய்யவும்.</pre>
+</div>
+<div class="panel" id="media-generation">
+<div class="titlebar"><div><b>ARUL சொந்த Image / Video உருவாக்கம்</b><div class="tiny">Kaggle-ல் பயிற்சி முடிந்த ARUL checkpoint ZIP-ஐ இங்கே இணைத்து, உங்கள் படத்தில் இயக்கலாம்.</div></div><span class="status" id="mediaState">மாடல் இணைக்கப்படவில்லை</span></div>
+<div class="grid" style="margin-top:12px">
+<label>மாடல் வகை<select id="mediaTask" style="display:block;width:100%;margin-top:6px"><option value="image">Image-to-Image</option><option value="still_video">ஒரு படத்திலிருந்து Video</option></select></label>
+<label>பயிற்சி முடிந்த checkpoint ZIP<input id="mediaModelZip" type="file" accept=".zip,application/zip" style="display:block;width:100%;margin-top:6px"></label>
+</div>
+<div class="toolbar"><button class="btn" id="uploadMediaModel">ARUL மாடலை இணை</button></div>
+<label style="display:block">மாற்ற வேண்டிய அசல் படம்<input id="mediaSourceImage" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" style="display:block;width:100%;margin-top:6px"></label>
+<div class="grid" style="margin-top:10px"><label>Video frame எண்ணிக்கை<input id="mediaFrameCount" type="number" min="2" max="60" value="16" style="display:block;width:100%;padding:9px;background:#0b1422;color:#edf4ff;border:1px solid #3a4e6b;border-radius:8px"></label></div>
+<div class="toolbar"><button class="btn primary" id="generateMediaImage">Image உருவாக்கு</button><button class="btn primary" id="generateMediaVideo">Video உருவாக்கு</button></div>
+<div id="mediaPreview" class="panel" style="display:none"><img id="mediaPreviewImage" alt="ARUL உருவாக்கிய படம் அல்லது GIF" style="display:block;max-width:100%;max-height:520px;border-radius:8px"><a id="mediaDownload" download="arul-media-output" style="display:inline-block;margin-top:10px">உருவாக்கிய கோப்பைப் பதிவிறக்கு</a></div>
+<p class="tiny">இந்த வசதி வெளிப்புற AI API பயன்படுத்தாது. ZIP-ல் ARUL சொந்தமாகப் பயிற்சி பெற்ற best.pt checkpoint இருக்க வேண்டும். தரமற்ற அல்லது இன்னும் பயிற்சி பெறாத checkpoint நல்ல படங்கள்/வீடியோ தராது. இப்போதைய video baseline ஒரு படத்தையும் நேரத்தையும் வைத்து frame கணிக்கும் ஆரம்ப ஆராய்ச்சி மாடல் மட்டுமே.</p>
+<pre id="mediaOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1422;padding:12px;border-radius:8px;min-height:50px">மாடல் ZIP இணைத்த பிறகு இங்கே நிலை தெரியும்.</pre>
 </div>
 <div class="panel" id="qa-evaluation-report">
 <div class="titlebar"><div><b>கேள்வி–பதில் மதிப்பீட்டு அறிக்கை</b><div class="tiny">backend/qa_evaluate.py உருவாக்கும் arul_qa_evaluation.json கோப்பைத் தேர்வு செய்யவும்</div></div><span class="status" id="qaReportState">அறிக்கை இல்லை</span></div>
@@ -226,6 +240,49 @@ qaReportFile.addEventListener("change",async()=>{
   output.textContent=JSON.stringify({test_file_sha256:report.test_file_sha256,tokenizer_sha256:report.tokenizer_sha256,limitations:report.limitations},null,2);
  }catch(e){state.textContent="அறிக்கை பிழை";summary.replaceChildren();cases.replaceChildren();output.textContent=e.message;}
 });
+
+const mediaTask=document.getElementById("mediaTask"),mediaState=document.getElementById("mediaState"),mediaOutput=document.getElementById("mediaOutput");
+document.getElementById("uploadMediaModel").onclick=async()=>{
+ const file=document.getElementById("mediaModelZip").files&&document.getElementById("mediaModelZip").files[0];
+ try{
+  if(!file)throw new Error("Kaggle-ல் பெற்ற பயிற்சி checkpoint ZIP-ஐத் தேர்வு செய்யவும்.");
+  if(file.size>300*1024*1024)throw new Error("Checkpoint ZIP 300 MB-க்கு குறைவாக இருக்க வேண்டும்.");
+  const form=new FormData();form.append("model_zip",file);
+  mediaState.textContent="மாடல் சரிபார்த்து இணைக்கிறது…";
+  const result=await api("/v1/media/"+mediaTask.value+"/upload",{method:"POST",body:form});
+  mediaState.textContent="ARUL மாடல் இணைக்கப்பட்டது";
+  mediaOutput.textContent=JSON.stringify(result,null,2);
+ }catch(e){mediaState.textContent="மாடல் இணைப்பு தோல்வி";mediaOutput.textContent=e.message;}
+};
+async function generateMedia(kind){
+ const file=document.getElementById("mediaSourceImage").files&&document.getElementById("mediaSourceImage").files[0];
+ const button=document.getElementById(kind==="image"?"generateMediaImage":"generateMediaVideo");
+ try{
+  if(!file)throw new Error("முதலில் அசல் படத்தைத் தேர்வு செய்யவும்.");
+  if(file.size>15*1024*1024)throw new Error("படம் 15 MB-க்கு குறைவாக இருக்க வேண்டும்.");
+  const form=new FormData();form.append("source_image",file);
+  const frames=Number(document.getElementById("mediaFrameCount").value);
+  if(kind==="video"&&(!Number.isInteger(frames)||frames<2||frames>60))throw new Error("Video frames 2 முதல் 60 வரை இருக்க வேண்டும்.");
+  const endpoint=kind==="image"?"/v1/media/image/generate":"/v1/media/still_video/generate?frames="+encodeURIComponent(frames);
+  mediaState.textContent=kind==="image"?"Image உருவாக்குகிறது…":"Video frame உருவாக்குகிறது…";
+  button.disabled=true;
+  const token=apiTokenEl.value.trim();if(!token)throw new Error("Runtime Token உள்ளிடவும்.");
+  const response=await fetch(runtimeBase()+endpoint,{method:"POST",headers:{"Authorization":"Bearer "+token},body:form});
+  if(!response.ok){const error=await response.json().catch(()=>({detail:"HTTP "+response.status}));throw new Error(error.detail||("HTTP "+response.status));}
+  const blob=await response.blob();
+  const old=document.getElementById("mediaPreviewImage").dataset.objectUrl;
+  if(old)URL.revokeObjectURL(old);
+  const url=URL.createObjectURL(blob),preview=document.getElementById("mediaPreviewImage"),container=document.getElementById("mediaPreview"),download=document.getElementById("mediaDownload");
+  preview.src=url;preview.dataset.objectUrl=url;container.style.display="block";
+  download.href=url;download.download=kind==="image"?"arul-image-result.png":"arul-single-image-video.gif";
+  mediaState.textContent=kind==="image"?"Image உருவாக்கப்பட்டது":"Video GIF உருவாக்கப்பட்டது";
+  mediaOutput.textContent="ARUL சொந்த checkpoint · "+(kind==="image"?"PNG படம்":"GIF வீடியோ")+" · "+(blob.size/1024).toFixed(1)+" KB";
+ }catch(e){mediaState.textContent="உருவாக்கம் தோல்வி";mediaOutput.textContent=e.message;}
+ finally{button.disabled=false;}
+}
+document.getElementById("generateMediaImage").onclick=()=>generateMedia("image");
+document.getElementById("generateMediaVideo").onclick=()=>generateMedia("video");
+mediaTask.addEventListener("change",()=>{mediaState.textContent="தேர்ந்தெடுத்த மாடல்: "+mediaTask.options[mediaTask.selectedIndex].text;});
 
 document.getElementById("runCapabilityEvaluation").onclick=async()=>{
  const file=document.getElementById("capabilityRuntimeFile").files&&document.getElementById("capabilityRuntimeFile").files[0];
