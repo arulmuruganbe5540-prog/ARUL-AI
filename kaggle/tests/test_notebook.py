@@ -72,6 +72,8 @@ class KaggleNotebookTests(unittest.TestCase):
         self.assertIn("tamil_capability_test.jsonl", source)
         self.assertIn("backend/capability_evaluate.py", source)
         self.assertIn("capability_evaluation", source)
+        self.assertIn("capability_lowest_score", source)
+        self.assertIn("targeted_remediation_required", source)
         self.assertIn("arul_qa_final_evaluation.json", source)
         self.assertIn("awaiting_separate_reviewed_data", source)
         self.assertIn("backend/finetune_checkpoint.py", source)
