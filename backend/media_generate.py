@@ -15,8 +15,9 @@ except ImportError:
 
 def save_tensor(tensor: torch.Tensor, path: Path):
     values = tensor.detach().float().clamp(-1, 1).add(1).mul(127.5).round().byte()
-    array = values.permute(1, 2, 0).cpu().numpy()
-    Image.fromarray(array, mode="RGB").save(path)
+    pixels = values.permute(1, 2, 0).contiguous().cpu().view(-1).tolist()
+    height, width = values.shape[-2], values.shape[-1]
+    Image.frombytes("RGB", (width, height), bytes(pixels)).save(path)
 
 
 def load_model(checkpoint: Path, task: str, device: str):
