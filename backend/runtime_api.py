@@ -13,7 +13,7 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
-from typing import Optional, List
+from typing import Optional, List, Literal
 
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -69,6 +69,18 @@ class QARecord(BaseModel):
 class QAEvaluationRequest(BaseModel):
     records: List[QARecord] = Field(min_items=1, max_items=100)
     max_new_tokens: int = Field(default=96, ge=1, le=256)
+
+
+class CapabilityRecord(BaseModel):
+    task_type: Literal["text", "math", "code", "image", "video"]
+    question: str = Field(min_length=1, max_length=1000)
+    expected_answer: str = Field(min_length=1, max_length=4000)
+    tolerance: str = Field(default="0", max_length=40)
+
+
+class CapabilityEvaluationRequest(BaseModel):
+    records: List[CapabilityRecord] = Field(min_items=1, max_items=100)
+    max_new_tokens: int = Field(default=128, ge=1, le=256)
 
 
 class TrainingRequest(BaseModel):
@@ -529,3 +541,100 @@ def model_evaluate(request: QAEvaluationRequest, authorization: Optional[str] = 
         }
     except (OSError, ValueError, KeyError, RuntimeError) as exc:
         raise HTTPException(status_code=500, detail=f"ARUL Q&A evaluation failed: {exc}") from exc
+
+
+
+@app.post("/v1/model/evaluate/capabilities")
+def model_capability_evaluate(request: CapabilityEvaluationRequest, authorization: Optional[str] = Header(default=None)):
+    """Run protected math/code/text benchmark scoring; never execute generated code."""
+    require_token(authorization)
+    v17_best = V17_OUTPUT / "best.pt"
+    v17_latest = V17_OUTPUT / "latest.pt"
+    if v17_best.is_file() or v17_latest.is_file():
+        checkpoint = v17_best if v17_best.is_file() else v17_latest
+        tokenizer_path = V17_OUTPUT / "tokenizer.json"
+        training_corpus = V17_CORPUS
+        model_family = "arul-v17-finetuned"
+    else:
+        best_checkpoint = OUTPUT / "best.pt"
+        checkpoint = best_checkpoint if best_checkpoint.is_file() else OUTPUT / "latest.pt"
+        tokenizer_path = OUTPUT / "tokenizer.json"
+        training_corpus = CORPUS
+        model_family = "arul-scratch-v2"
+    if not checkpoint.is_file() or not tokenizer_path.is_file():
+        raise HTTPException(status_code=404, detail="ARUL checkpoint/tokenizer not found. Train the model first.")
+
+    try:
+        from backend.capability_evaluate import read_task_records, evaluate_prediction
+        record_dicts = [
+            item.model_dump() if hasattr(item, "model_dump") else item.dict()
+            for item in request.records
+        ]
+        with tempfile.TemporaryDirectory(prefix="arul-capability-test-") as tmp:
+            test_path = Path(tmp) / "capability.jsonl"
+            test_path.write_text(
+                "\\n".join(json.dumps(item, ensure_ascii=False) for item in record_dicts),
+                encoding="utf-8",
+            )
+            records = read_task_records(test_path, training_corpus)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    torch = _torch_runtime()
+    if torch is None:
+        raise HTTPException(status_code=503, detail="PyTorch is not installed in this runtime.")
+    from backend.evaluate import load_checkpoint
+    from backend.qa_evaluate import greedy_generate
+    from backend.tokenizer import ARULTokenizer
+    from backend.train_from_scratch import TinyARULTransformer
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    try:
+        state = load_checkpoint(checkpoint, device)
+        config = state.get("config")
+        tokenizer_hash = hashlib.sha256(tokenizer_path.read_bytes()).hexdigest()
+        if not isinstance(config, dict) or state.get("tokenizer_sha256") != tokenizer_hash:
+            raise ValueError("Checkpoint and tokenizer fingerprint do not match.")
+        tokenizer = ARULTokenizer.load(tokenizer_path)
+        if tokenizer.vocab_size != int(config["vocab_size"]):
+            raise ValueError("Tokenizer vocabulary does not match checkpoint.")
+        model = TinyARULTransformer(**config).to(device)
+        model.load_state_dict(state["model"])
+        model.eval()
+        results = []
+        for index, record in enumerate(records, 1):
+            prediction = greedy_generate(model, tokenizer, record["question"], request.max_new_tokens, device)
+            score = evaluate_prediction(
+                record["task_type"], prediction, record["expected_answer"],
+                record.get("tolerance", "0"),
+            )
+            results.append({"case": index, **record, "prediction": prediction, **score})
+        summary = {}
+        for task_type in ("text", "math", "code", "image", "video"):
+            group = [item for item in results if item["task_type"] == task_type]
+            if group:
+                supported = [item for item in group if item.get("passed") is not None]
+                summary[task_type] = {
+                    "cases": len(group),
+                    "supported_cases": len(supported),
+                    "pass_rate": round(sum(bool(item["passed"]) for item in supported) / len(supported), 4) if supported else None,
+                    "unsupported_cases": len(group) - len(supported),
+                }
+        test_bytes = json.dumps(record_dicts, ensure_ascii=False, sort_keys=True).encode("utf-8")
+        return {
+            "project": "ARUL AI",
+            "model_family": model_family,
+            "checkpoint": checkpoint.name,
+            "checkpoint_step": state.get("step"),
+            "test_file_sha256": hashlib.sha256(test_bytes).hexdigest(),
+            "tokenizer_sha256": tokenizer_hash,
+            "device": device,
+            "summary": summary,
+            "results": results,
+            "limitations": [
+                "Math checks numeric answer tolerance or normalized text; it does not verify reasoning.",
+                "Python code is parsed and compared by AST only; generated code is never executed.",
+                "Image/video are marked unsupported until native ARUL media models and artifact evaluators exist.",
+            ],
+        }
+    except (OSError, ValueError, KeyError, RuntimeError) as exc:
+        raise HTTPException(status_code=500, detail=f"ARUL capability evaluation failed: {exc}") from exc
