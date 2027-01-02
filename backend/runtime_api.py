@@ -30,7 +30,6 @@ from io import BytesIO
 from fastapi import UploadFile, File
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
-from PIL import Image, UnidentifiedImageError
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = Path(os.environ.get("ARUL_DATA_DIR", str(ROOT / "data"))).resolve()
@@ -532,6 +531,7 @@ async def upload_media_checkpoint(
 
 
 async def _read_uploaded_image(upload: UploadFile, destination: Path):
+    from PIL import Image, UnidentifiedImageError
     if upload.content_type not in {"image/png", "image/jpeg", "image/webp", "image/bmp", "application/octet-stream"}:
         raise HTTPException(status_code=415, detail="Upload a PNG, JPEG, WEBP, or BMP image.")
     data = await upload.read(MEDIA_UPLOAD_LIMIT + 1)
@@ -621,6 +621,7 @@ async def generate_media_still_video(
                 frame_path = request_dir / f"frame_{index:04d}.png"
                 save_tensor(prediction, frame_path)
                 image_paths.append(frame_path)
+        from PIL import Image
         frames_rgb = []
         for frame_path in image_paths:
             with Image.open(frame_path) as image:
