@@ -441,12 +441,16 @@ def _load_safe_media_checkpoint(path: Path, task: str):
         config = state.get("config", {})
         if not isinstance(config, dict) or config.get("task") != task or state.get("architecture") != "arul_original_scratch":
             raise ValueError("Checkpoint task/architecture does not match this media endpoint.")
+        size = int(config.get("size", 0))
+        base_channels = int(config.get("base_channels", 0))
+        if size < 32 or size > 512 or size % 8 or base_channels < 4 or base_channels > 128:
+            raise ValueError("Checkpoint image size or channel configuration is outside safe limits.")
         if task == "image_to_image":
             from backend.media_train import ImageTranslationNet
-            model = ImageTranslationNet(int(config["base_channels"]))
+            model = ImageTranslationNet(base_channels)
         elif task == "single_image_to_video":
             from backend.still_video_train import StillImageVideoNet
-            model = StillImageVideoNet(int(config["base_channels"]))
+            model = StillImageVideoNet(base_channels)
         else:
             raise ValueError("Unsupported media task.")
         model.load_state_dict(state["model"], strict=True)
