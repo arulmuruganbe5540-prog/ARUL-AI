@@ -50,7 +50,7 @@ class QAEvaluationMetricTests(unittest.TestCase):
                 {"question": "தமிழ் என்றால் என்ன?", "expected_answer": "தமிழ் மொழி."},
                 {"question": "தமிழ் என்றால் என்ன", "expected_answer": "ஒரு மொழி."},
             ]
-            path.write_text("\\n".join(json.dumps(item, ensure_ascii=False) for item in records), encoding="utf-8")
+            path.write_text("\n".join(json.dumps(item, ensure_ascii=False) for item in records), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "duplicate questions"):
                 read_test_records(path)
 
@@ -63,8 +63,8 @@ class QAEvaluationMetricTests(unittest.TestCase):
                 encoding="utf-8",
             )
             train_path.write_text(
-                "<|user|>\\nதமிழ் என்றால் என்ன\\n<|assistant|>\\nதமிழ் ஒரு மொழி.\\n\\n"
-                "<|user|>\\nவேறு கேள்வி என்ன?\\n<|assistant|>\\nபதில்.", encoding="utf-8"
+                "<|user|>\nதமிழ் என்றால் என்ன\n<|assistant|>\nதமிழ் ஒரு மொழி.\n\n"
+                "<|user|>\nவேறு கேள்வி என்ன?\n<|assistant|>\nபதில்.", encoding="utf-8"
             )
             with self.assertRaisesRegex(ValueError, "leakage detected"):
                 read_test_records(test_path, train_path)
