@@ -66,6 +66,8 @@ class MediaTrainingTests(unittest.TestCase):
             state = torch.load(out / "latest.pt", map_location="cpu", weights_only=False)
             self.assertEqual(state["epoch"], 2)
             self.assertTrue((out / "training.json").is_file())
+            self.assertTrue((out / "evaluation_epoch_0001.json").is_file())
+            self.assertTrue((out / "evaluation_epoch_0002.json").is_file())
 
     def test_video_clip_dataset_and_training_checkpoint(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -87,6 +89,7 @@ class MediaTrainingTests(unittest.TestCase):
             state = torch.load(out / "latest.pt", map_location="cpu", weights_only=False)
             self.assertEqual(state["config"]["task"], "video_next_frame_prediction")
             self.assertTrue((out / "best.pt").is_file())
+            self.assertTrue((out / "evaluation_epoch_0001.json").is_file())
 
 
 if __name__ == "__main__":
