@@ -150,12 +150,18 @@ def read_task_records(path: Path, training_corpus: Path | None = None) -> list[d
     if training_corpus is not None:
         training_text = training_corpus.read_text(encoding="utf-8-sig")
         training_questions = re.findall(
-            r"<\|user\|>\s*(.*?)\s*<\|assistant\|>", training_text, flags=re.DOTALL
+            r"<\\|user\\|>\\s*(.*?)\\s*<\\|assistant\\|>", training_text, flags=re.DOTALL
         )
-        if not training_questions:
-            raise ValueError("Training corpus is not role-formatted Q&A; leakage cannot be checked.")
-        training_keys = {normalize(q) for q in training_questions}
-        overlap = [r["question"] for r in records if normalize(r["question"]) in training_keys]
+        if training_questions:
+            training_keys = {normalize(q) for q in training_questions}
+            overlap = [r["question"] for r in records if normalize(r["question"]) in training_keys]
+        else:
+            # For plain-text language-model corpora, compare normalized
+            # questions against the complete normalized text. This is an
+            # exact-substring check, not a semantic leakage proof.
+            normalized_training = normalize(training_text)
+            overlap = [r["question"] for r in records
+                       if normalize(r["question"]) in normalized_training]
         if overlap:
             raise ValueError(f"Test leakage detected: {len(overlap)} question(s) overlap training.")
     return records
