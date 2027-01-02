@@ -7,6 +7,7 @@ fixed data/tamil_corpus.txt input. Bind to localhost; do not expose publicly.
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -84,6 +85,35 @@ def _read_metrics():
         return json.loads(metrics_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+
+
+def _validate_runtime_test_records(records: list[QARecord], training_corpus: Path = CORPUS) -> None:
+    """Reject duplicate or training-overlapping questions before reporting QA scores."""
+    from backend.qa_metrics import normalize
+
+    if not training_corpus.is_file():
+        raise ValueError("Training corpus is missing; cannot verify held-out test separation.")
+    try:
+        training_text = training_corpus.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValueError("Training corpus must be UTF-8 for held-out test checks.") from exc
+    training_questions = re.findall(
+        r"<\|user\|>\s*(.*?)\s*<\|assistant\|>",
+        training_text,
+        flags=re.DOTALL,
+    )
+    if not training_questions:
+        raise ValueError("Training corpus has no ARUL Q&A records; cannot verify held-out test separation.")
+    test_questions = [normalize(record.question) for record in records]
+    if len(set(test_questions)) != len(test_questions):
+        raise ValueError("Test set contains duplicate questions after normalization.")
+    training_keys = {normalize(question) for question in training_questions}
+    overlap = set(test_questions) & training_keys
+    if overlap:
+        raise ValueError("Test set leakage detected: " + str(len(overlap)) + " question(s) also appear in training data.")
+    for index, record in enumerate(records, 1):
+        if any(marker in record.question or marker in record.expected_answer for marker in ("<|user|>", "<|assistant|>")):
+            raise ValueError("Test record " + str(index) + " contains a reserved ARUL role marker.")
 
 
 def require_token(authorization: Optional[str]) -> None:
@@ -269,6 +299,10 @@ def model_evaluate(request: QAEvaluationRequest, authorization: Optional[str] = 
     tokenizer_path = OUTPUT / "tokenizer.json"
     if not checkpoint.is_file() or not tokenizer_path.is_file():
         raise HTTPException(status_code=404, detail="ARUL checkpoint/tokenizer not found. Train the model first.")
+    try:
+        _validate_runtime_test_records(request.records)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     torch = _torch_runtime()
     if torch is None:
         raise HTTPException(status_code=503, detail="PyTorch is not installed in this runtime.")
