@@ -174,3 +174,17 @@ It can learn only motion patterns represented by its training clips; a single
 conditioning image plus time does not guarantee coherent object motion. Review
 the generated frames manually and use clip-disjoint held-out data. MAE/MSE/PSNR
 are pixel metrics, not a measure of realistic motion or semantic quality.
+
+
+## Cloud Lab media inference API
+
+The protected runtime exposes native ARUL-owned media inference endpoints:
+
+- POST /v1/media/image/upload — upload a ZIP containing the trained best.pt (or latest.pt) from the image task.
+- POST /v1/media/image/generate — multipart field source_image; returns a PNG.
+- POST /v1/media/still_video/upload — upload a ZIP containing the trained single-image-to-video checkpoint.
+- POST /v1/media/still_video/generate?frames=16 — multipart field source_image; returns an animated GIF.
+
+All four endpoints require Authorization: Bearer <ARUL_RUNTIME_TOKEN>. Checkpoint uploads are loaded with PyTorch's weights-only deserializer and checked against the expected ARUL architecture before being installed. Source images are limited to 15 MB and 20 megapixels. Inference output is returned directly to the browser and its temporary server directory is removed after the response.
+
+The model files are stored under ARUL_MODEL_DIR/arul-media-image/ and ARUL_MODEL_DIR/arul-media-still-video/. Configure ARUL_MODEL_DIR on a persistent volume for deployments where the filesystem is ephemeral. The Cloud Lab media panel is a client for these endpoints; it does not itself provide a GPU. The runtime uses CUDA only when its host has a working CUDA-enabled PyTorch installation, otherwise it uses CPU.
