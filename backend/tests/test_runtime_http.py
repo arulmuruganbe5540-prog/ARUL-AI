@@ -4,6 +4,13 @@ import json
 import tempfile
 import unittest
 import zipfile
+
+try:
+    import torch
+    from PIL import Image
+except ImportError:
+    torch = None
+    Image = None
 from pathlib import Path
 from unittest.mock import patch
 
@@ -222,6 +229,75 @@ class RuntimeHttpTests(unittest.TestCase):
             )
         self.assertEqual(response.status_code, 400)
         self.assertIn("Upload v17 model ZIP", response.json()["detail"])
+
+    def test_media_checkpoint_upload_requires_token(self):
+        response = self.client.post("/v1/media/image/upload", files={
+            "model_zip": ("model.zip", b"not-used", "application/zip")
+        })
+        self.assertEqual(response.status_code, 401)
+
+    @unittest.skipIf(torch is None, "PyTorch and Pillow are required for media API tests.")
+    def test_media_upload_and_image_generation(self):
+        from backend.media_train import ImageTranslationNet
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            checkpoint_dir = root / "image-model"
+            data_dir = root / "data"
+            state = {
+                "config": {"task": "image_to_image", "size": 32, "base_channels": 4},
+                "architecture": "arul_original_scratch",
+                "model": ImageTranslationNet(4).state_dict(),
+                "epoch": 1,
+            }
+            checkpoint = root / "best.pt"
+            torch.save(state, checkpoint)
+            buffer = io.BytesIO()
+            with zipfile.ZipFile(buffer, "w") as archive:
+                archive.write(checkpoint, "best.pt")
+            with (
+                patch.object(runtime_api, "MEDIA_IMAGE_OUTPUT", checkpoint_dir),
+                patch.object(runtime_api, "DATA_DIR", data_dir),
+            ):
+                uploaded = self.client.post(
+                    "/v1/media/image/upload",
+                    headers={"Authorization": "Bearer test-secret"},
+                    files={"model_zip": ("arul-image.zip", buffer.getvalue(), "application/zip")},
+                )
+                self.assertEqual(uploaded.status_code, 200, uploaded.text)
+                source = io.BytesIO()
+                Image.new("RGB", (40, 40), (80, 120, 160)).save(source, format="PNG")
+                generated = self.client.post(
+                    "/v1/media/image/generate",
+                    headers={"Authorization": "Bearer test-secret"},
+                    files={"source_image": ("source.png", source.getvalue(), "image/png")},
+                )
+                self.assertEqual(generated.status_code, 200, generated.text)
+                self.assertEqual(generated.headers.get("content-type"), "image/png")
+                result = Image.open(io.BytesIO(generated.content))
+                self.assertEqual(result.size, (32, 32))
+
+    @unittest.skipIf(torch is None, "PyTorch and Pillow are required for media API tests.")
+    def test_media_upload_rejects_wrong_task_checkpoint(self):
+        from backend.still_video_train import StillImageVideoNet
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            checkpoint = root / "best.pt"
+            torch.save({
+                "config": {"task": "single_image_to_video", "size": 32, "base_channels": 4},
+                "architecture": "arul_original_scratch",
+                "model": StillImageVideoNet(4).state_dict(),
+            }, checkpoint)
+            buffer = io.BytesIO()
+            with zipfile.ZipFile(buffer, "w") as archive:
+                archive.write(checkpoint, "best.pt")
+            with patch.object(runtime_api, "MEDIA_IMAGE_OUTPUT", root / "installed"):
+                response = self.client.post(
+                    "/v1/media/image/upload",
+                    headers={"Authorization": "Bearer test-secret"},
+                    files={"model_zip": ("wrong.zip", buffer.getvalue(), "application/zip")},
+                )
+            self.assertEqual(response.status_code, 400)
+            self.assertIn("does not match", response.json()["detail"])
 
     def test_training_http_route_blocks_unready_data(self):
         with tempfile.TemporaryDirectory() as tmp:
