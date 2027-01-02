@@ -42,8 +42,8 @@ class BuildQACorpusTests(unittest.TestCase):
             }
             conflicting = {**base, "answer": "தமிழ் ஒரு நாடு."}
             path.write_text(
-                json.dumps(base, ensure_ascii=False) + "\\n" +
-                json.dumps(conflicting, ensure_ascii=False) + "\\n",
+                json.dumps(base, ensure_ascii=False) + "\n" +
+                json.dumps(conflicting, ensure_ascii=False) + "\n",
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(ValueError, "different answers"):
