@@ -50,6 +50,8 @@ A genuinely original foundation model requires large amounts of lawful training 
 - [ ] Evaluate and improve ARUL's own model
 - [x] Add per-round held-out Q&A evaluation, old-topic retention tracking, and optional separate remedial fine-tuning to the Kaggle runner
 - [x] Add per-round math, text, and Python AST benchmark scoring; route weak supported domains to separate remedial training data
+- [x] Add Tamil/English language labels and math/code task prompts to the Q&A corpus builder
+- [x] Connect the protected capability evaluation endpoint and Cloud Lab test panel
 - [ ] Build and train original image-to-image and image-to-video models, then add artifact-based evaluation
 - [ ] Attach reviewed development, retention, remedial, and untouched final Q&A datasets; execute and inspect a real Kaggle run
 - [ ] Build backend inference and knowledge services
