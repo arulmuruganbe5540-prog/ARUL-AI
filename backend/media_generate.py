@@ -58,11 +58,12 @@ def generate_video(checkpoint: Path, seed_dir: Path, output_dir: Path, frames_to
     output_dir.mkdir(parents=True, exist_ok=True)
     for index, frame in enumerate(history):
         save_tensor(frame, output_dir / f"frame_{index:04d}.png")
-    generated = []
+    for stale in output_dir.glob("frame_*.png"):
+        stale.unlink()
+    (output_dir / "arul_generated_video.gif").unlink(missing_ok=True)
     for index in range(frames_to_generate):
         batch = torch.cat(history[-input_frames:], dim=0).unsqueeze(0)
         prediction = model(batch)[0].clamp(-1, 1)
-        generated.append(prediction.cpu())
         save_tensor(prediction, output_dir / f"frame_{input_frames + index:04d}.png")
         history.append(prediction)
     all_frames = []
