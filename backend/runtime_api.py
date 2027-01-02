@@ -670,6 +670,48 @@ async def generate_media_still_video(
         raise
 
 
+@app.get("/v1/model/status")
+def model_status(authorization: Optional[str] = Header(default=None)):
+    """Report whether this lightweight runtime has the prerequisites for local inference."""
+    require_token(authorization)
+    v17_best = V17_OUTPUT / "best.pt"
+    v17_latest = V17_OUTPUT / "latest.pt"
+    if v17_best.is_file() or v17_latest.is_file():
+        checkpoint = v17_best if v17_best.is_file() else v17_latest
+        tokenizer_path = V17_OUTPUT / "tokenizer.json"
+        model_family = "arul-v17-finetuned"
+    else:
+        best_checkpoint = OUTPUT / "best.pt"
+        checkpoint = best_checkpoint if best_checkpoint.is_file() else OUTPUT / "latest.pt"
+        tokenizer_path = OUTPUT / "tokenizer.json"
+        model_family = "arul-scratch-v2"
+    torch = _torch_runtime()
+    checkpoint_present = checkpoint.is_file()
+    tokenizer_present = tokenizer_path.is_file()
+    blockers = []
+    if not checkpoint_present:
+        blockers.append("trained_checkpoint_missing")
+    if not tokenizer_present:
+        blockers.append("tokenizer_missing")
+    if torch is None:
+        blockers.append("pytorch_not_installed")
+    return {
+        "service": "arul-private-training-runtime",
+        "model_family": model_family if checkpoint_present or tokenizer_present else None,
+        "checkpoint_present": checkpoint_present,
+        "checkpoint_bytes": checkpoint.stat().st_size if checkpoint_present else None,
+        "tokenizer_present": tokenizer_present,
+        "pytorch_available": torch is not None,
+        "device": (
+            "cuda" if torch is not None and torch.cuda.is_available()
+            else "cpu" if torch is not None else "unavailable"
+        ),
+        "inference_prerequisites_met": not blockers,
+        "blockers": blockers,
+        "note": "Prerequisites only; a real generation request is required to verify checkpoint compatibility and inference.",
+    }
+
+
 @app.post("/v1/model/generate")
 def model_generate(request: GenerateRequest, authorization: Optional[str] = Header(default=None)):
     """Generate with the newest fine-tuned v17 model, falling back to ARUL scratch v2."""
