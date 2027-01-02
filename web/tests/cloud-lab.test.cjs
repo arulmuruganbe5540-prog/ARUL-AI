@@ -24,11 +24,12 @@ for (const route of [
   "/v1/training/versions",
   "/v1/model/generate",
   "/v1/model/evaluate",
+  "/v1/model/evaluate/capabilities",
 ]) {
   assert.ok(scripts[0].includes(route), "Cloud Lab missing runtime route: " + route);
 }
 
-for (const id of ["v17-finetune", "v17Zip", "v17Corpus", "uploadV17", "startV17", "v17State", "kaggle-report", "kaggleReportFile", "kaggleReportState", "kaggleReportSummary", "kaggleReportOutput", "qa-evaluation-report", "qaReportFile", "qaReportState", "qaReportSummary", "qaCaseList", "qaReportOutput", "qa-runtime-evaluation", "qaRuntimeFile", "qaRuntimeState", "runQAEvaluation", "qaRuntimeSummary", "qaRuntimeCases", "qaRuntimeOutput"]) {
+for (const id of ["v17-finetune", "v17Zip", "v17Corpus", "uploadV17", "startV17", "v17State", "kaggle-report", "kaggleReportFile", "kaggleReportState", "kaggleReportSummary", "kaggleReportOutput", "qa-evaluation-report", "qaReportFile", "qaReportState", "qaReportSummary", "qaCaseList", "qaReportOutput", "qa-runtime-evaluation", "qaRuntimeFile", "qaRuntimeState", "runQAEvaluation", "qaRuntimeSummary", "qaRuntimeCases", "qaRuntimeOutput", "capability-runtime-evaluation", "capabilityRuntimeFile", "capabilityRuntimeState", "runCapabilityEvaluation", "capabilityRuntimeSummary", "capabilityRuntimeCases", "capabilityRuntimeOutput"]) {
   assert.ok(ids.has(id), "Missing Kaggle report viewer element: " + id);
 }
 assert.ok(scripts[0].includes('await file.text()'), "Kaggle report must be read locally in the browser");
@@ -39,4 +40,5 @@ assert.ok(scripts[0].includes("report.results.length"), "Q&A report viewer must 
 assert.ok(scripts[0].includes('api("/v1/training/v17/upload"'), "Cloud Lab must upload v17 inputs to the runtime");
 assert.ok(scripts[0].includes('api("/v1/training/v17/start"'), "Cloud Lab must start v17 fine-tuning from the website");
 assert.ok(scripts[0].includes('api("/v1/model/evaluate"'), "Cloud Lab must call the Q&A evaluation runtime endpoint");
+assert.ok(scripts[0].includes('api("/v1/model/evaluate/capabilities"'), "Cloud Lab must call the capability evaluation runtime endpoint");
 console.log("Cloud Lab inline JavaScript syntax, DOM IDs, runtime routes, and report viewers: OK");
