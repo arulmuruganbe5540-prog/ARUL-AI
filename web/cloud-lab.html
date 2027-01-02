@@ -50,6 +50,15 @@
 <pre id="qaRuntimeOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1422;padding:12px;border-radius:8px;min-height:60px">Runtime இணைத்துப் பிறகு தனி JSONL test file தேர்வு செய்யவும்.</pre>
 <p class="tiny">மதிப்பீடு இணைக்கப்பட்ட Runtime-ல் உள்ள ARUL checkpoint-ஐ மட்டுமே பயன்படுத்தும். Token F1 சொல் ஒற்றுமை அளவீடு; மனித சரிபார்ப்பு அவசியம்.</p>
 </div>
+<div class="panel" id="capability-runtime-evaluation">
+<div class="titlebar"><div><b>பல்துறைத் திறன் தேர்வு — ARUL</b><div class="tiny">கணிதம், Python code, தமிழ்/ஆங்கில உரை benchmark-ஐ Runtime checkpoint-ல் சோதிக்கவும்.</div></div><span class="status" id="capabilityRuntimeState">தயார்</span></div>
+<label style="display:block;margin-top:12px">Capability Test JSONL<input id="capabilityRuntimeFile" type="file" accept=".jsonl,.txt,application/json" style="display:block;width:100%;margin-top:8px"></label>
+<div class="toolbar"><button class="btn primary" id="runCapabilityEvaluation">பல்துறைத் தேர்வு செய்</button></div>
+<div class="tiny">ஒவ்வொரு வரியிலும் task_type (text/math/code/image/video), question, expected_answer இருக்க வேண்டும். கணிதத்தில் tolerance விருப்பமானது. Python code இயக்கப்படாது; syntax tree மட்டும் ஒப்பிடப்படும். Image/Video இன்னும் ஆதரிக்கப்படவில்லை எனத் தெளிவாகக் காட்டப்படும்.</div>
+<div class="grid" id="capabilityRuntimeSummary" style="margin-top:12px"></div>
+<div id="capabilityRuntimeCases"></div>
+<pre id="capabilityRuntimeOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1422;padding:12px;border-radius:8px;min-height:60px">தனி capability JSONL test file தேர்வு செய்யவும்.</pre>
+</div>
 <div class="panel" id="qa-evaluation-report">
 <div class="titlebar"><div><b>கேள்வி–பதில் மதிப்பீட்டு அறிக்கை</b><div class="tiny">backend/qa_evaluate.py உருவாக்கும் arul_qa_evaluation.json கோப்பைத் தேர்வு செய்யவும்</div></div><span class="status" id="qaReportState">அறிக்கை இல்லை</span></div>
 <label style="display:block;margin-top:12px">ARUL Q&A Evaluation JSON<input id="qaReportFile" type="file" accept=".json,application/json" style="display:block;width:100%;margin-top:8px"></label>
@@ -218,6 +227,43 @@ qaReportFile.addEventListener("change",async()=>{
  }catch(e){state.textContent="அறிக்கை பிழை";summary.replaceChildren();cases.replaceChildren();output.textContent=e.message;}
 });
 
+document.getElementById("runCapabilityEvaluation").onclick=async()=>{
+ const file=document.getElementById("capabilityRuntimeFile").files&&document.getElementById("capabilityRuntimeFile").files[0];
+ const state=document.getElementById("capabilityRuntimeState"),summary=document.getElementById("capabilityRuntimeSummary");
+ const cases=document.getElementById("capabilityRuntimeCases"),output=document.getElementById("capabilityRuntimeOutput");
+ try{
+  if(!file)throw new Error("முதலில் capability JSONL file தேர்வு செய்யவும்.");
+  if(file.size>512*1024)throw new Error("Capability test file 512 KB-க்கு குறைவாக இருக்க வேண்டும்.");
+  const lines=(await file.text()).split(/\\r?\\n/).filter(x=>x.trim());
+  if(!lines.length||lines.length>100)throw new Error("1 முதல் 100 task records வரை இருக்க வேண்டும்.");
+  const allowed=new Set(["text","math","code","image","video"]);
+  const records=lines.map((line,i)=>{
+   let item;try{item=JSON.parse(line)}catch(e){throw new Error("வரி "+(i+1)+": JSON தவறு.")}
+   if(!item||!allowed.has(item.task_type)||typeof item.question!=="string"||!item.question.trim()||typeof item.expected_answer!=="string"||!item.expected_answer.trim())throw new Error("வரி "+(i+1)+": task_type, question, expected_answer சரிபார்க்கவும்.");
+   const record={task_type:item.task_type,question:item.question,expected_answer:item.expected_answer};
+   if(item.tolerance!==undefined)record.tolerance=String(item.tolerance);
+   return record;
+  });
+  state.textContent="ARUL பல்துறைத் தேர்வு செய்கிறது…";output.textContent="Checkpoint ஏற்றி ஒவ்வொரு திறனையும் மதிப்பிடுகிறது…";summary.replaceChildren();cases.replaceChildren();
+  const report=await api("/v1/model/evaluate/capabilities",{method:"POST",body:JSON.stringify({records,max_new_tokens:128})});
+  for(const [domain,metrics] of Object.entries(report.summary||{})){
+   const card=document.createElement("div"),b=document.createElement("b"),v=document.createElement("div");
+   b.textContent=domain.toUpperCase();v.className="tiny";
+   v.textContent=metrics.pass_rate===null?"ஆதரவு இல்லை · "+metrics.unsupported_cases+" task-கள்":Math.round(metrics.pass_rate*100)+"% · "+metrics.supported_cases+"/"+metrics.cases;
+   card.append(b,v);summary.append(card);
+  }
+  for(const item of report.results||[]){
+   const card=document.createElement("div");card.className="panel";
+   const stateText=item.status==="unsupported"?"இன்னும் ஆதரவு இல்லை":item.passed===true?"தேர்ச்சி":item.passed===false?"தேர்ச்சி இல்லை":"மதிப்பிடப்படவில்லை";
+   for(const value of [item.task_type.toUpperCase()+" · "+stateText,item.question,"எதிர்பார்ப்பு: "+item.expected_answer,"ARUL: "+(item.prediction||"(வெற்று பதில்)"),item.metric||item.reason||"மதிப்பீடு இல்லை"]){
+    const p=document.createElement("p");p.textContent=value;card.append(p);
+   }
+   cases.append(card);
+  }
+  state.textContent="தேர்வு முடிந்தது";
+  output.textContent=JSON.stringify({model_family:report.model_family,checkpoint:report.checkpoint,checkpoint_step:report.checkpoint_step,device:report.device,test_file_sha256:report.test_file_sha256,limitations:report.limitations},null,2);
+ }catch(e){state.textContent="சோதனை தோல்வி";output.textContent=e.message;}
+};
 document.getElementById("runQAEvaluation").onclick=async()=>{
  const file=document.getElementById("qaRuntimeFile").files&&document.getElementById("qaRuntimeFile").files[0];
  const state=document.getElementById("qaRuntimeState"),summary=document.getElementById("qaRuntimeSummary");
