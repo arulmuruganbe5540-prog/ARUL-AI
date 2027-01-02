@@ -27,7 +27,7 @@ class PrepareCorpusTests(unittest.TestCase):
 
     def test_redacts_personal_data_and_deduplicates(self):
         text = "தமிழ் கல்வி அறிவியல் வளர்ச்சி பற்றிய விரிவான உரை " * 8
-        self.input.write_text("\\n".join(json.dumps(x, ensure_ascii=False) for x in [
+        self.input.write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in [
             self.record(text + " contact test@example.com 9876543210"),
             self.record(text + " contact test@example.com 9876543210"),
         ]), encoding="utf-8")
