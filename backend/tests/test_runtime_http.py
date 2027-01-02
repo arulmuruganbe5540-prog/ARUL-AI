@@ -132,6 +132,20 @@ class RuntimeHttpTests(unittest.TestCase):
             )
         self.assertEqual(response.status_code, 404)
 
+    def test_v17_finetune_route_requires_token(self):
+        response = self.client.post("/v1/training/v17/start", json={"steps": 1})
+        self.assertEqual(response.status_code, 401)
+
+    def test_v17_finetune_route_requires_uploaded_inputs(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(runtime_api, "V17_TRAINER", Path(tmp) / "finetune.py"), patch.object(runtime_api, "V17_CHECKPOINT", Path(tmp) / "latest.pt"), patch.object(runtime_api, "V17_TOKENIZER", Path(tmp) / "tokenizer.json"), patch.object(runtime_api, "V17_CORPUS", Path(tmp) / "corpus.txt"), patch.object(runtime_api, "_process", None):
+            response = self.client.post(
+                "/v1/training/v17/start",
+                headers={"Authorization": "Bearer test-secret"},
+                json={"steps": 1},
+            )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Upload v17 model ZIP", response.json()["detail"])
+
     def test_training_http_route_blocks_unready_data(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
