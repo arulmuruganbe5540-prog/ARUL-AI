@@ -27,7 +27,10 @@ def storage_configured() -> bool:
         "ARUL_OBJECT_STORAGE_ACCESS_KEY_ID",
         "ARUL_OBJECT_STORAGE_SECRET_ACCESS_KEY",
     )
-    if not all(os.environ.get(key, "").strip() for key in required):\n        return False\n    endpoint = urlparse(os.environ["ARUL_OBJECT_STORAGE_ENDPOINT"].strip())\n    return endpoint.scheme == "https" and bool(endpoint.netloc)\n
+    if not all(os.environ.get(key, "").strip() for key in required):
+        return False
+    endpoint = urlparse(os.environ["ARUL_OBJECT_STORAGE_ENDPOINT"].strip())
+    return endpoint.scheme == "https" and bool(endpoint.netloc)\n
 
 def validate_approved_archive(path: Path) -> dict[str, Any]:
     """Validate archive structure and SHA-256 values before accepting a model."""
