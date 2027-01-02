@@ -25,11 +25,15 @@ for (const route of [
   "/v1/model/generate",
   "/v1/model/evaluate",
   "/v1/model/evaluate/capabilities",
+  "/v1/media/image/upload",
+  "/v1/media/image/generate",
+  "/v1/media/still_video/upload",
+  "/v1/media/still_video/generate",
 ]) {
   assert.ok(scripts[0].includes(route), "Cloud Lab missing runtime route: " + route);
 }
 
-for (const id of ["v17-finetune", "v17Zip", "v17Corpus", "uploadV17", "startV17", "v17State", "kaggle-report", "kaggleReportFile", "kaggleReportState", "kaggleReportSummary", "kaggleReportOutput", "qa-evaluation-report", "qaReportFile", "qaReportState", "qaReportSummary", "qaCaseList", "qaReportOutput", "qa-runtime-evaluation", "qaRuntimeFile", "qaRuntimeState", "runQAEvaluation", "qaRuntimeSummary", "qaRuntimeCases", "qaRuntimeOutput", "capability-runtime-evaluation", "capabilityRuntimeFile", "capabilityRuntimeState", "runCapabilityEvaluation", "capabilityRuntimeSummary", "capabilityRuntimeCases", "capabilityRuntimeOutput"]) {
+for (const id of ["v17-finetune", "v17Zip", "v17Corpus", "uploadV17", "startV17", "v17State", "kaggle-report", "kaggleReportFile", "kaggleReportState", "kaggleReportSummary", "kaggleReportOutput", "qa-evaluation-report", "qaReportFile", "qaReportState", "qaReportSummary", "qaCaseList", "qaReportOutput", "qa-runtime-evaluation", "qaRuntimeFile", "qaRuntimeState", "runQAEvaluation", "qaRuntimeSummary", "qaRuntimeCases", "qaRuntimeOutput", "capability-runtime-evaluation", "capabilityRuntimeFile", "capabilityRuntimeState", "runCapabilityEvaluation", "capabilityRuntimeSummary", "capabilityRuntimeCases", "capabilityRuntimeOutput", "media-generation", "mediaTask", "mediaModelZip", "uploadMediaModel", "mediaSourceImage", "mediaFrameCount", "generateMediaImage", "generateMediaVideo", "mediaPreview", "mediaPreviewImage", "mediaDownload", "mediaState", "mediaOutput"]) {
   assert.ok(ids.has(id), "Missing Kaggle report viewer element: " + id);
 }
 assert.ok(scripts[0].includes('await file.text()'), "Kaggle report must be read locally in the browser");
@@ -43,4 +47,6 @@ assert.ok(scripts[0].includes('api("/v1/model/evaluate"'), "Cloud Lab must call 
 assert.ok(scripts[0].includes('api("/v1/model/evaluate/capabilities"'), "Cloud Lab must call the capability evaluation runtime endpoint");
 assert.ok(scripts[0].includes("split(/\\r?\\n/)"), "JSONL upload handlers must split CRLF and LF lines");
 assert.ok(scripts[0].includes("record.language=item.language"), "Cloud Lab must preserve Tamil/English benchmark labels");
+assert.ok(scripts[0].includes("/v1/media/"), "Cloud Lab must call the authenticated ARUL media endpoints");
+assert.ok(scripts[0].includes("URL.createObjectURL(blob)"), "Cloud Lab must preview generated media locally");
 console.log("Cloud Lab inline JavaScript syntax, DOM IDs, runtime routes, and report viewers: OK");
