@@ -81,6 +81,8 @@ const server = http.createServer((req, res) => {
     await page.locator("#export").click();
     assert.match((await cloudDownload).suggestedFilename(), /\.ipynb$/);
 
+    // Keep this browser test deterministic: exercise the missing-URL validation instead of making a live cross-origin Render request.
+    await page.locator("#apiUrl").fill("");
     await page.locator("#connectRuntime").click();
     await page.waitForFunction(() => document.querySelector("#runtimeOutput").textContent.includes("Runtime URL"));
     assert.equal(await page.locator("#apiState").innerText(), "பிழை");
