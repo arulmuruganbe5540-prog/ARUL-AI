@@ -11,10 +11,10 @@ from backend import checkpoint_storage
 
 
 class CheckpointStorageTests(unittest.TestCase):
-    def make_archive(self, root: Path, *, approved=True, valid_hash=True, step=5000):
+    def make_archive(self, root: Path, *, approved=True, valid_hash=True, step=5000, layers=6):
         checkpoint = b"ARUL v17 checkpoint bytes"
         tokenizer = b'{"vocab_size":1024}'
-        config = {"vocab_size":1024,"seq_len":256,"width":256,"heads":4,"layers":6,"dropout":0.1}
+        config = {"vocab_size":1024,"seq_len":256,"width":256,"heads":4,"layers":layers,"dropout":0.1}
         manifest = {
             "project":"ARUL AI",
             "status":"approved_for_continuation" if approved else "candidate",
