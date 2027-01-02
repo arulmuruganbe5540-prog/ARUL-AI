@@ -17,6 +17,11 @@
       "type": "string",
       "minLength": 1
     },
+    "language": {
+      "type": "string",
+      "enum": ["ta", "en"],
+      "description": "Optional language label. Text scores are split into text_ta and text_en."
+    },
     "tolerance": {
       "type": "string",
       "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)$",
