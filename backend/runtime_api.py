@@ -9,7 +9,6 @@ from __future__ import annotations
 import os
 import re
 import shutil
-import shutil
 import subprocess
 import sys
 import threading
@@ -131,8 +130,11 @@ def _validate_runtime_test_records(records: list[QARecord], training_corpus: Pat
         flags=re.DOTALL,
     )
     if not training_questions:
-        # Fine-tuning may use plain explanatory paragraphs rather than role-tagged Q&A.
-        training_questions = [training_text]
+        # QA leakage checks require extractable training questions; plain prose
+        # cannot establish whether a held-out question appeared in training.
+        raise ValueError(
+            "Training corpus is not role-tagged Q&A; cannot verify held-out test separation."
+        )
     test_questions = [normalize(record.question) for record in records]
     if any(not question for question in test_questions):
         raise ValueError("Test questions must contain readable text after normalization.")
