@@ -256,7 +256,7 @@ async def upload_v17_training_inputs(
         raise HTTPException(status_code=409, detail="Stop the active training run before replacing v17 inputs.")
     if not model_zip.filename or not model_zip.filename.lower().endswith(".zip"):
         raise HTTPException(status_code=400, detail="Upload the ARUL v17 ZIP containing latest.pt and tokenizer.json.")
-    V17_INPUT.mkdir(parents=True, exist_ok=True)
+    V17_INPUT.parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix="arul-v17-upload-", dir=str(V17_INPUT.parent)))
     try:
         zip_path = staging / "model.zip"
@@ -272,7 +272,11 @@ async def upload_v17_training_inputs(
                 out.write(chunk)
         if not zipfile.is_zipfile(zip_path):
             raise HTTPException(status_code=400, detail="The model upload is not a valid ZIP archive.")
-        with zipfile.ZipFile(zip_path) as archive:
+        try:
+            archive_context = zipfile.ZipFile(zip_path)
+        except zipfile.BadZipFile as exc:
+            raise HTTPException(status_code=400, detail="The model ZIP is damaged or invalid.") from exc
+        with archive_context as archive:
             candidates = {}
             total_uncompressed = 0
             for info in archive.infolist():
