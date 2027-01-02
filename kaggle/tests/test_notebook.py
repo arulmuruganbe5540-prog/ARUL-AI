@@ -79,7 +79,7 @@ class KaggleNotebookTests(unittest.TestCase):
         self.assertIn("backend/finetune_checkpoint.py", source)
         self.assertIn("arul_qa_evaluation.json", source)
         self.assertIn("Path('/kaggle/input')", source)
-        self.assertEqual(source.count("subprocess.Popen"), 2)
+        self.assertEqual(source.count("subprocess.Popen"), 3)
         self.assertIn("backend/media_train.py", source)
         self.assertIn("arul_image_pairs", source)
         self.assertIn("arul_video_frames", source)
