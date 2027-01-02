@@ -53,3 +53,25 @@ The CLI path above is optional; do not create or share API tokens just to follow
 - A Kaggle run may consume quota and may be unavailable due to account eligibility, quota, or platform capacity.
 - This workflow never bypasses Kaggle limits and does not start a paid resource.
 - The notebook must receive a legal, permission-cleared corpus before training. No external pretrained model or AI API is used by ARUL's trainer.
+
+
+## GitHub Actions remote launch (new)
+
+A manually gated workflow is available at `.github/workflows/kaggle-training.yml`. It uses the official Kaggle CLI from a GitHub-hosted runner to synchronize or launch the existing private Kaggle notebook, poll its status, and attach its output files as a GitHub Actions artifact.
+
+### One-time secure setup
+
+1. In the GitHub repository, open **Settings → Secrets and variables → Actions → New repository secret**.
+2. Name the secret exactly `KAGGLE_API_TOKEN`.
+3. Generate the token from Kaggle **Settings → API → Create New Token** and paste it directly into the GitHub secret field. Never paste the token into ChatGPT, notebook source, a commit, or the Cloud Lab browser.
+4. Open **Actions → ARUL Kaggle GPU training → Run workflow**.
+5. First choose `sync_only` to verify authentication and notebook synchronization without running training.
+6. Only after that succeeds, choose `run_training`. Select `NvidiaTeslaT4` only if Kaggle shows GPU quota is available; otherwise choose `CPU` for a small test. GPU execution can consume the account's free quota and is subject to Kaggle availability.
+7. When execution completes, download the `arul-kaggle-training-output` artifact from the workflow run.
+
+### Current boundary
+
+- This is a secure intermediate bridge, not yet a button-to-GPU connection from the ARUL website. GitHub Actions is currently triggered from the GitHub Actions page.
+- The existing notebook still reads the corpus from its Kaggle Input dataset. This workflow does not yet upload a new corpus or the user's v17 ZIP from Cloud Lab.
+- A future website trigger needs an authenticated server-side broker for GitHub/Kaggle credentials and a private upload/download channel. Do not put a GitHub token or Kaggle token in browser JavaScript.
+- The workflow defaults to `sync_only`; a GPU run is never started by a push, PR, or routine CI run.
