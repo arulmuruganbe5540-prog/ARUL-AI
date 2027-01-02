@@ -75,3 +75,10 @@ A manually gated workflow is available at `.github/workflows/kaggle-training.yml
 - The existing notebook still reads the corpus from its Kaggle Input dataset. This workflow does not yet upload a new corpus or the user's v17 ZIP from Cloud Lab.
 - A future website trigger needs an authenticated server-side broker for GitHub/Kaggle credentials and a private upload/download channel. Do not put a GitHub token or Kaggle token in browser JavaScript.
 - The workflow defaults to `sync_only`; a GPU run is never started by a push, PR, or routine CI run.
+
+
+## Optional v17 checkpoint fine-tuning
+
+The notebook can now fine-tune the existing ARUL v17 checkpoint without modifying the source files. Attach one ZIP named `arul_v17_chat.zip` (or `arul_v17.zip` / `arul-v17.zip` / `arul_model.zip`) to the same private Kaggle notebook Input, containing both `latest.pt` and `tokenizer.json`. Keep the rights-cleared Tamil corpus attached as described above.
+
+When a v17 ZIP is present, the notebook uses `backend/finetune_checkpoint.py`, retains the original tokenizer, writes new checkpoints to a separate output folder, and records the source checkpoint hash. If no v17 ZIP is attached, it uses the existing from-scratch training path. The notebook rejects duplicate model files, missing required files, and oversized model members. The v17 archive and corpus must be uploaded to a private Kaggle Dataset/Input by the account owner; the GitHub Actions bridge does not transfer those files yet.
