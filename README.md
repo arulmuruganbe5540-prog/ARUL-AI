@@ -53,6 +53,7 @@ A genuinely original foundation model requires large amounts of lawful training 
 - [x] Add Tamil/English language labels and math/code task prompts to the Q&A corpus builder
 - [x] Connect the protected capability evaluation endpoint and Cloud Lab test panel
 - [x] Add original from-scratch paired image-to-image and video next-frame research baselines with per-epoch held-out pixel metrics and resumable checkpoints
+- [x] Add an original single-image-conditioned video frame research baseline with held-out clip evaluation, resumable checkpoints, and GIF inference
 - [ ] Build a useful general image-to-image / single-image-to-video generator and add perceptual/human-reviewed evaluation
 - [ ] Attach reviewed development, retention, remedial, and untouched final Q&A datasets; execute and inspect a real Kaggle run
 - [ ] Build backend inference and knowledge services
