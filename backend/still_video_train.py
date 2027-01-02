@@ -47,21 +47,19 @@ class StillVideoDataset(Dataset):
         if len(clips) >= 2:
             count = max(1, int(len(clips) * validation_fraction))
             count = min(count, len(clips) - 1)
-            selected = clips[count:] if split == "train" else clips[:count]
+            chosen = clips[count:] if split == "train" else clips[:count]
+            for frames in chosen:
+                selected.append((frames, range(1, len(frames)), max(len(frames) - 1, 1)))
         else:
             frames = clips[0]
             cut = max(2, min(len(frames) - 1, int(len(frames) * (1 - validation_fraction))))
-            selected = [frames[:cut]] if split == "train" else [frames[0], *frames[cut:]]
-            if split != "train":
-                # Validation retains the true first frame as conditioning, but targets only held-out later frames.
-                selected = [frames[0], *frames[cut:]]
+            target_indices = range(1, cut) if split == "train" else range(cut, len(frames))
+            selected.append((frames, target_indices, max(len(frames) - 1, 1)))
         self.samples = []
-        for frames in selected:
+        for frames, target_indices, denominator in selected:
             source = frames[0]
-            targets = frames[1:]
-            denominator = max(len(frames) - 1, 1)
-            for index, target in enumerate(targets, start=1):
-                self.samples.append((source, target, index / denominator))
+            for index in target_indices:
+                self.samples.append((source, frames[index], index / denominator))
         if not self.samples:
             raise ValueError(f"No {split} still-conditioned video samples available.")
 
