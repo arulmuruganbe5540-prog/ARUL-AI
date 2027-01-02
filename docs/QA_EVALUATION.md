@@ -124,3 +124,12 @@ scoring details. The machine-readable record schema is\n\`data/schemas/capabilit
 
 Capability benchmark questions are checked against the training Q&A corpus for
 exact normalized overlap. The report is included in the run-artifacts ZIP.
+
+
+## Protected runtime API
+
+The private runtime also exposes `POST /v1/model/evaluate/capabilities`.
+It accepts the same typed record fields as the Kaggle benchmark and requires
+the runtime bearer token. It checks held-out question separation against the
+active training corpus, returns per-domain metrics, and never executes
+generated Python. Keep the token server-side; do not put it in browser code.
