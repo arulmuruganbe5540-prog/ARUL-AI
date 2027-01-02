@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 
 from .qa_metrics import normalize, token_f1
@@ -37,7 +38,7 @@ def greedy_generate(model, tokenizer, question: str, max_new_tokens: int, device
     return generated.split("<|user|>", 1)[0].strip()
 
 
-def read_test_records(path: Path) -> list[dict]:
+def read_test_records(path: Path, training_corpus: Path | None = None) -> list[dict]:
     try:
         lines = path.read_text(encoding="utf-8-sig").splitlines()
     except UnicodeDecodeError as exc:
@@ -66,6 +67,34 @@ def read_test_records(path: Path) -> list[dict]:
         records.append({"question": question, "expected_answer": answer})
     if not records:
         raise ValueError("No test questions found.")
+
+    test_questions = [normalize(record["question"]) for record in records]
+    if len(set(test_questions)) != len(test_questions):
+        raise ValueError("Test set contains duplicate questions after normalization.")
+
+    if training_corpus is not None:
+        try:
+            training_text = training_corpus.read_text(encoding="utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise ValueError("Training corpus must be UTF-8 for leakage checks.") from exc
+        # Q&A corpora are serialized as complete user/assistant turns. A plain
+        # text corpus cannot be reliably compared with a Q&A test set, so fail
+        # closed instead of reporting a misleading leakage-free score.
+        training_questions = re.findall(
+            r"<\\|user\\|>\\s*(.*?)\\s*<\\|assistant\\|>",
+            training_text,
+            flags=re.DOTALL,
+        )
+        if not training_questions:
+            raise ValueError(
+                "Training corpus has no ARUL Q&A records; cannot verify test-set separation."
+            )
+        training_keys = {normalize(question) for question in training_questions}
+        overlap = sorted(set(test_questions) & training_keys)
+        if overlap:
+            raise ValueError(
+                f"Test set leakage detected: {len(overlap)} normalized question(s) also appear in training data."
+            )
     return records
 
 
@@ -83,6 +112,8 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", required=True, help="Separate held-out UTF-8 JSONL test set.")
+    parser.add_argument("--training-corpus", default=None,
+                        help="Optional ARUL Q&A training corpus; checks question overlap before scoring.")
     parser.add_argument("--checkpoint", default="models/arul-tiny-v2/best.pt")
     parser.add_argument("--tokenizer", default=None)
     parser.add_argument("--max-new-tokens", type=int, default=96)
@@ -116,7 +147,10 @@ def main() -> None:
     model = TinyARULTransformer(**config).to(device)
     model.load_state_dict(state["model"])
     model.eval()
-    records = read_test_records(data_path)
+    training_corpus = Path(args.training_corpus) if args.training_corpus else None
+    if training_corpus is not None and not training_corpus.is_file():
+        raise SystemExit("Training corpus for leakage check was not found.")
+    records = read_test_records(data_path, training_corpus)
     results = []
     for index, record in enumerate(records, 1):
         prediction = greedy_generate(model, tokenizer, record["question"], args.max_new_tokens, device)
