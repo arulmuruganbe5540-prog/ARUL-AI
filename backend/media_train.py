@@ -183,6 +183,22 @@ def save_checkpoint(out: Path, model, optimizer, epoch: int, config: dict, metri
         temporary = out / (name + ".tmp")
         torch.save(state, temporary)
         os.replace(temporary, out / name)
+    evaluation = {
+        "epoch": epoch,
+        "task": config["task"],
+        "config": config,
+        "dataset_sha256": dataset_sha256,
+        "checkpoint": "best.pt" if best else "latest.pt",
+        "evaluation_split": "deterministic_held_out",
+        "metrics": metrics,
+        "metrics_scope": "pixel-level only; does not certify perceptual or semantic quality",
+        "weights_origin": "random_initialization",
+        "pretrained_weights": False,
+    }
+    evaluation_path = out / f"evaluation_epoch_{epoch:04d}.json"
+    temporary_evaluation = evaluation_path.with_suffix(".json.tmp")
+    temporary_evaluation.write_text(json.dumps(evaluation, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(temporary_evaluation, evaluation_path)
     (out / "training.json").write_text(json.dumps({
         "epoch": epoch, "config": config, "validation": metrics,
         "best_checkpoint": best, "best_validation_mae": best_mae,
