@@ -25,7 +25,12 @@ import hmac
 import json
 import tempfile
 import zipfile
+import uuid
+from io import BytesIO
 from fastapi import UploadFile, File
+from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
+from PIL import Image, UnidentifiedImageError
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = Path(os.environ.get("ARUL_DATA_DIR", str(ROOT / "data"))).resolve()
@@ -40,6 +45,10 @@ V17_CORPUS = DATA_DIR / "v17-finetune.txt"
 V17_OUTPUT = MODEL_DIR / "arul-v17-finetuned"
 V17_TRAINER = ROOT / "backend" / "finetune_checkpoint.py"
 V17_LOG_FILE = V17_OUTPUT / "runtime.log"
+MEDIA_IMAGE_OUTPUT = MODEL_DIR / "arul-media-image"
+MEDIA_STILL_VIDEO_OUTPUT = MODEL_DIR / "arul-media-still-video"
+MEDIA_UPLOAD_LIMIT = 15 * 1024 * 1024
+MEDIA_MAX_PIXELS = 20_000_000
 TOKEN = os.environ.get("ARUL_RUNTIME_TOKEN", "")
 
 app = FastAPI(title="ARUL Private Training Runtime", version="0.3.0")
@@ -413,6 +422,208 @@ def training_versions(authorization: Optional[str] = Header(default=None)):
                 "modified_at": stat.st_mtime,
             })
     return {"versions": versions, "count": len(versions)}
+
+
+def _media_paths(task: str):
+    if task == "image":
+        return MEDIA_IMAGE_OUTPUT, "image_to_image"
+    if task == "still_video":
+        return MEDIA_STILL_VIDEO_OUTPUT, "single_image_to_video"
+    raise HTTPException(status_code=404, detail="Unknown ARUL media task.")
+
+
+def _load_safe_media_checkpoint(path: Path, task: str):
+    torch = _torch_runtime()
+    if torch is None:
+        raise HTTPException(status_code=503, detail="PyTorch is not installed in this runtime.")
+    try:
+        state = torch.load(path, map_location="cpu", weights_only=True)
+        config = state.get("config", {})
+        if not isinstance(config, dict) or config.get("task") != task or state.get("architecture") != "arul_original_scratch":
+            raise ValueError("Checkpoint task/architecture does not match this media endpoint.")
+        if task == "image_to_image":
+            from backend.media_train import ImageTranslationNet
+            model = ImageTranslationNet(int(config["base_channels"]))
+        elif task == "single_image_to_video":
+            from backend.still_video_train import StillImageVideoNet
+            model = StillImageVideoNet(int(config["base_channels"]))
+        else:
+            raise ValueError("Unsupported media task.")
+        model.load_state_dict(state["model"], strict=True)
+        model.eval()
+        return model, config, state
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid ARUL media checkpoint: {exc}") from exc
+
+
+@app.post("/v1/media/{task}/upload")
+async def upload_media_checkpoint(
+    task: Literal["image", "still_video"],
+    model_zip: UploadFile = File(...),
+    authorization: Optional[str] = Header(default=None),
+):
+    """Install a user-supplied ARUL media checkpoint after safe structural validation."""
+    require_token(authorization)
+    output_dir, expected_task = _media_paths(task)
+    if _process is not None and _process.poll() is None:
+        raise HTTPException(status_code=409, detail="Stop training before replacing a media checkpoint.")
+    if not model_zip.filename or not model_zip.filename.lower().endswith(".zip"):
+        raise HTTPException(status_code=400, detail="Upload a ZIP containing best.pt or latest.pt.")
+    staging_parent = MODEL_DIR
+    staging_parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix="arul-media-upload-", dir=str(staging_parent)))
+    try:
+        zip_path = staging / "upload.zip"
+        size = 0
+        with zip_path.open("wb") as target:
+            while True:
+                chunk = await model_zip.read(1024 * 1024)
+                if not chunk:
+                    break
+                size += len(chunk)
+                if size > 300 * 1024 * 1024:
+                    raise HTTPException(status_code=413, detail="Media checkpoint ZIP exceeds 300 MB.")
+                target.write(chunk)
+        if not zipfile.is_zipfile(zip_path):
+            raise HTTPException(status_code=400, detail="Media checkpoint upload is not a valid ZIP.")
+        with zipfile.ZipFile(zip_path) as archive:
+            candidates = {}
+            total = 0
+            for info in archive.infolist():
+                if info.is_dir():
+                    continue
+                base = Path(info.filename.replace("\\", "/")).name
+                if base in {"best.pt", "latest.pt"}:
+                    if base in candidates:
+                        raise HTTPException(status_code=400, detail=f"ZIP contains duplicate {base}.")
+                    candidates[base] = info
+                    total += info.file_size
+            if not candidates or total > 1024 * 1024 * 1024:
+                raise HTTPException(status_code=400, detail="ZIP must contain best.pt or latest.pt within the 1 GB expanded limit.")
+            chosen = "best.pt" if "best.pt" in candidates else "latest.pt"
+            extracted = staging / chosen
+            with archive.open(candidates[chosen]) as source, extracted.open("wb") as target:
+                while True:
+                    chunk = source.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    target.write(chunk)
+        _, config, state = _load_safe_media_checkpoint(extracted, expected_task)
+        if int(config.get("size", 0)) < 32 or int(config.get("size", 0)) > 1024 or int(config.get("size", 0)) % 8:
+            raise HTTPException(status_code=400, detail="Checkpoint image size is invalid.")
+        output_dir.mkdir(parents=True, exist_ok=True)
+        destination = output_dir / "best.pt"
+        temporary = output_dir / "best.pt.tmp"
+        shutil.copyfile(extracted, temporary)
+        os.replace(temporary, destination)
+        return {"uploaded": True, "task": task, "checkpoint": destination.name,
+                "epoch": state.get("epoch"), "config": config,
+                "pretrained_weights": False, "architecture": "arul_original_scratch"}
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
+
+async def _read_uploaded_image(upload: UploadFile, destination: Path):
+    if upload.content_type not in {"image/png", "image/jpeg", "image/webp", "image/bmp", "application/octet-stream"}:
+        raise HTTPException(status_code=415, detail="Upload a PNG, JPEG, WEBP, or BMP image.")
+    data = await upload.read(MEDIA_UPLOAD_LIMIT + 1)
+    if len(data) > MEDIA_UPLOAD_LIMIT:
+        raise HTTPException(status_code=413, detail="Source image exceeds the 15 MB limit.")
+    try:
+        with Image.open(BytesIO(data)) as image:
+            if image.width * image.height > MEDIA_MAX_PIXELS:
+                raise HTTPException(status_code=413, detail="Source image exceeds the 20 megapixel limit.")
+            image.verify()
+        with Image.open(BytesIO(data)) as image:
+            image.convert("RGB").save(destination, format="PNG")
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="Uploaded file is not a valid supported image.") from exc
+
+
+def _file_response_with_cleanup(path: Path, media_type: str, filename: str):
+    directory = path.parent
+    return FileResponse(path, media_type=media_type, filename=filename,
+                        background=BackgroundTask(shutil.rmtree, directory, ignore_errors=True))
+
+
+@app.post("/v1/media/image/generate")
+async def generate_media_image(
+    source_image: UploadFile = File(...),
+    authorization: Optional[str] = Header(default=None),
+):
+    require_token(authorization)
+    output_dir, _ = _media_paths("image")
+    checkpoint = output_dir / "best.pt"
+    if not checkpoint.is_file():
+        raise HTTPException(status_code=404, detail="Upload a trained ARUL image-to-image checkpoint first.")
+    model, config, state = _load_safe_media_checkpoint(checkpoint, "image_to_image")
+    torch = _torch_runtime()
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    model.to(device)
+    request_dir = DATA_DIR / "runtime-media" / uuid.uuid4().hex
+    request_dir.mkdir(parents=True, exist_ok=False)
+    try:
+        source = request_dir / "source.png"
+        await _read_uploaded_image(source_image, source)
+        from backend.media_generate import image_tensor, save_tensor
+        tensor = image_tensor(source, int(config["size"])).unsqueeze(0).to(device)
+        with torch.inference_mode():
+            result = model(tensor)[0]
+        result_path = request_dir / "arul-image-result.png"
+        save_tensor(result, result_path)
+        return _file_response_with_cleanup(result_path, "image/png", "arul-image-result.png")
+    except Exception:
+        shutil.rmtree(request_dir, ignore_errors=True)
+        raise
+
+
+@app.post("/v1/media/still_video/generate")
+async def generate_media_still_video(
+    source_image: UploadFile = File(...),
+    frames: int = 16,
+    authorization: Optional[str] = Header(default=None),
+):
+    require_token(authorization)
+    if frames < 2 or frames > 60:
+        raise HTTPException(status_code=422, detail="frames must be between 2 and 60.")
+    output_dir, _ = _media_paths("still_video")
+    checkpoint = output_dir / "best.pt"
+    if not checkpoint.is_file():
+        raise HTTPException(status_code=404, detail="Upload a trained ARUL single-image-to-video checkpoint first.")
+    model, config, state = _load_safe_media_checkpoint(checkpoint, "single_image_to_video")
+    torch = _torch_runtime()
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    model.to(device)
+    request_dir = DATA_DIR / "runtime-media" / uuid.uuid4().hex
+    request_dir.mkdir(parents=True, exist_ok=False)
+    try:
+        source = request_dir / "source.png"
+        await _read_uploaded_image(source_image, source)
+        from backend.still_video_train import load_rgb
+        from backend.still_video_generate import save_tensor
+        tensor = load_rgb(source, int(config["size"])).unsqueeze(0).to(device)
+        image_paths = []
+        with torch.inference_mode():
+            for index in range(frames):
+                if index == 0:
+                    prediction = tensor[0]
+                else:
+                    timestamp = torch.tensor([[index / (frames - 1)]], dtype=torch.float32, device=device)
+                    prediction = model(tensor, timestamp)[0]
+                frame_path = request_dir / f"frame_{index:04d}.png"
+                save_tensor(prediction, frame_path)
+                image_paths.append(frame_path)
+        frames_rgb = []
+        for frame_path in image_paths:
+            with Image.open(frame_path) as image:
+                frames_rgb.append(image.convert("RGB").copy())
+        gif_path = request_dir / "arul-single-image-video.gif"
+        frames_rgb[0].save(gif_path, save_all=True, append_images=frames_rgb[1:],
+                           duration=120, loop=0, optimize=False)
+        return _file_response_with_cleanup(gif_path, "image/gif", "arul-single-image-video.gif")
+    except Exception:
+        shutil.rmtree(request_dir, ignore_errors=True)
+        raise
 
 
 @app.post("/v1/model/generate")
