@@ -1119,7 +1119,8 @@ def download_approved_checkpoint(object_id: str, authorization: Optional[str] = 
         raise HTTPException(status_code=503, detail="Private checkpoint storage is not configured on this runtime.")
     if not checkpoint_storage.OBJECT_ID_RE.fullmatch(object_id):
         raise HTTPException(status_code=400, detail="Invalid checkpoint object ID.")
-    with tempfile.NamedTemporaryFile(prefix="arul-checkpoint-download-", suffix=".zip", delete=False) as handle:\n        temporary_path = Path(handle.name)
+    with tempfile.NamedTemporaryFile(prefix="arul-checkpoint-download-", suffix=".zip", delete=False) as handle:
+        temporary_path = Path(handle.name)
     try:
         checkpoint_storage.download_approved_checkpoint(object_id, temporary_path)
     except Exception as exc:
