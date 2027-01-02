@@ -122,8 +122,7 @@ scoring details. The machine-readable record schema is\n\`data/schemas/capabilit
 - Text: normalized exact match and token F1.
 - Image/video: reported as unsupported until native ARUL media models and artifact-based evaluation exist; no score is fabricated.
 
-Capability benchmark questions are checked against the training Q&A corpus for
-exact normalized overlap. The report is included in the run-artifacts ZIP.
+Capability benchmark questions are checked against training Q&A records for exact normalized overlap. For plain-text training corpora, the evaluator checks exact normalized question substrings in the full corpus; this is a conservative heuristic, not semantic proof. The report is included in the run-artifacts ZIP.
 
 
 ## Protected runtime API
