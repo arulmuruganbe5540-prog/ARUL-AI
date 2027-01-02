@@ -140,7 +140,10 @@ def read_task_records(path: Path, training_corpus: Path | None = None) -> list[d
             compare_math("0", "0", record["tolerance"])
         if task_type == "code":
             # Catch invalid gold data before running a benchmark.
-            ast.parse(record["expected_answer"])
+            try:
+                ast.parse(record["expected_answer"])
+            except SyntaxError as exc:
+                raise ValueError(f"Line {line_number}: expected_answer is not valid Python code.") from exc
         records.append(record)
     if not records:
         raise ValueError("No task records found.")
