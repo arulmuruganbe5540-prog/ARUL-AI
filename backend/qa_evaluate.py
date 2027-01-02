@@ -20,12 +20,13 @@ def greedy_generate(model, tokenizer, question: str, max_new_tokens: int, device
     prompt = "<|user|>\n" + question.strip() + "\n<|assistant|>\n"
     ids = tokenizer.encode(prompt)
     initial_length = len(ids)
-    for _ in range(max_new_tokens):
-        context = torch.tensor([ids[-model.seq_len:]], dtype=torch.long, device=device)
-        next_id = int(torch.argmax(model(context)[0, -1, :]).item())
-        ids.append(next_id)
-        if next_id == tokenizer.special_token_ids["<|user|>"]:
-            break
+    with torch.inference_mode():
+        for _ in range(max_new_tokens):
+            context = torch.tensor([ids[-model.seq_len:]], dtype=torch.long, device=device)
+            next_id = int(torch.argmax(model(context)[0, -1, :]).item())
+            ids.append(next_id)
+            if next_id == tokenizer.special_token_ids["<|user|>"]:
+                break
     # Generation may stop in the middle of a multi-byte UTF-8 character.
     # Drop only incomplete trailing token(s), rather than failing the report.
     generated = ""
