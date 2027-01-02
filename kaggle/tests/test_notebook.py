@@ -62,6 +62,11 @@ class KaggleNotebookTests(unittest.TestCase):
         self.assertIn("arul_qa_evaluation.json", source)
         self.assertIn("Path('/kaggle/input')", source)
         self.assertEqual(source.count("subprocess.Popen"), 1)
+        self.assertIn("arul_v17.zip", source)
+        self.assertIn("backend/finetune_checkpoint.py", source)
+        self.assertIn("fine_tune_v17", source)
+        self.assertIn("latest.pt", source)
+        self.assertIn("tokenizer.json", source)
 
     def test_notebook_does_not_embed_credentials(self):
         source = "\\n".join(self.cells).lower()
