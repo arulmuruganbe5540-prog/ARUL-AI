@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -308,7 +309,7 @@ async def upload_v17_training_inputs(
             corpus_text = corpus_tmp.read_text(encoding="utf-8-sig")
         except UnicodeDecodeError as exc:
             raise HTTPException(status_code=400, detail="Training corpus must be UTF-8.") from exc
-        if len(corpus_text.strip()) < 500 or len([p for p in corpus_text.split("\\n\\n") if p.strip()]) < 5:
+        if len(corpus_text.strip()) < 500 or len([p for p in corpus_text.split("\n\n") if p.strip()]) < 5:
             raise HTTPException(status_code=400, detail="Corpus needs at least 500 non-whitespace characters and 5 separate paragraphs.")
         # Verify tokenizer JSON structure without loading untrusted PyTorch pickle data.
         try:
@@ -375,39 +376,39 @@ def stop_training(authorization: Optional[str] = Header(default=None)):
 
 @app.get("/v1/training/versions")
 def training_versions(authorization: Optional[str] = Header(default=None)):
-    """List checkpoint metadata without exposing checkpoint bytes."""
+    """List v17 and scratch checkpoints without exposing checkpoint bytes."""
     require_token(authorization)
     versions = []
     for directory, prefix in ((V17_OUTPUT, "v17-"), (OUTPUT, "scratch-")):
-        if directory.is_dir():
-            for path in sorted(directory.glob("*.pt"), reverse=True):
-                stat = path.stat()
-                versions.append({"name": prefix + path.name, "size_bytes": stat.st_size, "modified_at": stat.st_mtime})
-    if OUTPUT.is_dir():
-        best = OUTPUT / "best.pt"
-        if best.is_file():
-            stat = best.stat()
-            versions.append({"name": best.name, "size_bytes": stat.st_size, "modified_at": stat.st_mtime})
-        for path in sorted(OUTPUT.glob("step-*.pt"), reverse=True):
+        if not directory.is_dir():
+            continue
+        for path in sorted(directory.glob("*.pt"), reverse=True):
             stat = path.stat()
-            versions.append({"name": path.name, "size_bytes": stat.st_size, "modified_at": stat.st_mtime})
-        latest = OUTPUT / "latest.pt"
-        if latest.is_file():
-            stat = latest.stat()
-            versions.insert(0, {"name": "latest.pt", "size_bytes": stat.st_size, "modified_at": stat.st_mtime})
+            versions.append({
+                "name": prefix + path.name,
+                "size_bytes": stat.st_size,
+                "modified_at": stat.st_mtime,
+            })
     return {"versions": versions, "count": len(versions)}
-
 
 
 @app.post("/v1/model/generate")
 def model_generate(request: GenerateRequest, authorization: Optional[str] = Header(default=None)):
-    """Generate a sample using only the locally trained ARUL checkpoint."""
+    """Generate with the newest fine-tuned v17 model, falling back to ARUL scratch v2."""
     require_token(authorization)
-    best_checkpoint = OUTPUT / "best.pt"
-    checkpoint = best_checkpoint if best_checkpoint.is_file() else OUTPUT / "latest.pt"
-    tokenizer_path = OUTPUT / "tokenizer.json"
+    v17_best = V17_OUTPUT / "best.pt"
+    v17_latest = V17_OUTPUT / "latest.pt"
+    if v17_best.is_file() or v17_latest.is_file():
+        checkpoint = v17_best if v17_best.is_file() else v17_latest
+        tokenizer_path = V17_OUTPUT / "tokenizer.json"
+        model_family = "arul-v17-finetuned"
+    else:
+        best_checkpoint = OUTPUT / "best.pt"
+        checkpoint = best_checkpoint if best_checkpoint.is_file() else OUTPUT / "latest.pt"
+        tokenizer_path = OUTPUT / "tokenizer.json"
+        model_family = "arul-scratch-v2"
     if not checkpoint.is_file() or not tokenizer_path.is_file():
-        raise HTTPException(status_code=404, detail="ARUL v2 checkpoint/tokenizer not found. Train the model first.")
+        raise HTTPException(status_code=404, detail="No trained ARUL checkpoint/tokenizer is available yet.")
     torch = _torch_runtime()
     if torch is None:
         raise HTTPException(status_code=503, detail="PyTorch is not installed in this runtime.")
@@ -418,13 +419,15 @@ def model_generate(request: GenerateRequest, authorization: Optional[str] = Head
     try:
         state = load_checkpoint(checkpoint, device)
         config = state.get("config")
-        expected_hash = state.get("tokenizer_sha256")
         actual_hash = hashlib.sha256(tokenizer_path.read_bytes()).hexdigest()
+        expected_hash = state.get("tokenizer_sha256")
         if not isinstance(config, dict) or expected_hash != actual_hash:
             raise ValueError("Checkpoint and tokenizer fingerprint do not match.")
         tokenizer = ARULTokenizer.load(tokenizer_path)
+        if tokenizer.vocab_size != int(config["vocab_size"]):
+            raise ValueError("Tokenizer vocabulary size does not match checkpoint.")
         model = TinyARULTransformer(**config).to(device)
-        model.load_state_dict(state["model"])
+        model.load_state_dict(state["model"], strict=True)
         model.eval()
         answer = generate(
             model, tokenizer, request.prompt, request.max_new_tokens,
@@ -433,6 +436,7 @@ def model_generate(request: GenerateRequest, authorization: Optional[str] = Head
         return {
             "text": answer,
             "device": device,
+            "model_family": model_family,
             "checkpoint": checkpoint.name,
             "step": state.get("step"),
             "validation_loss": state.get("validation_loss"),
