@@ -105,6 +105,8 @@ def _validate_runtime_test_records(records: list[QARecord], training_corpus: Pat
     if not training_questions:
         raise ValueError("Training corpus has no ARUL Q&A records; cannot verify held-out test separation.")
     test_questions = [normalize(record.question) for record in records]
+    if any(not question for question in test_questions):
+        raise ValueError("Test questions must contain readable text after normalization.")
     if len(set(test_questions)) != len(test_questions):
         raise ValueError("Test set contains duplicate questions after normalization.")
     training_keys = {normalize(question) for question in training_questions}
