@@ -23,10 +23,12 @@ class KaggleNotebookTests(unittest.TestCase):
         self.assertEqual(self.notebook.get("nbformat"), 4)
         self.assertGreaterEqual(len(self.cells), 6)
 
-    def test_kaggle_kernel_is_private_and_gpu_is_opt_in(self):
+    def test_kaggle_kernel_is_private_and_requests_gpu(self):
         self.assertEqual(self.metadata.get("id"), "msarulmurugan/notebookd775482817")
         self.assertEqual(self.metadata.get("is_private"), "true")
-        self.assertEqual(self.metadata.get("enable_gpu"), "false")
+        self.assertEqual(self.metadata.get("enable_gpu"), "true")
+        source = "\n".join(self.cells)
+        self.assertIn("repo_branch = 'main'", source)
 
     def test_notebook_records_training_progress_and_final_report(self):
         source = "\\n".join(self.cells)
