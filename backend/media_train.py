@@ -216,8 +216,13 @@ def train(args):
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
     out = Path(args.out)
     dataset_files = sorted(p for p in root.rglob("*") if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS)
-    manifest = "\n".join(f"{p.relative_to(root).as_posix()}:{p.stat().st_size}" for p in dataset_files)
-    dataset_sha256 = hashlib.sha256(manifest.encode("utf-8")).hexdigest()
+    dataset_digest = hashlib.sha256()
+    for file_path in dataset_files:
+        dataset_digest.update(file_path.relative_to(root).as_posix().encode("utf-8"))
+        with file_path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                dataset_digest.update(chunk)
+    dataset_sha256 = dataset_digest.hexdigest()
     best_mae = float("inf")
     start_epoch = 0
     if (out / "latest.pt").exists():
@@ -229,6 +234,9 @@ def train(args):
             best_mae = float(state.get("best_validation_mae", state.get("validation", {}).get("mae", best_mae)))
             start_epoch = int(state.get("epoch", 0))
             print(f"Resuming at epoch {start_epoch}")
+        else:
+            print("Existing media checkpoint does not match dataset/config; starting a fresh run.")
+            (out / "best.pt").unlink(missing_ok=True)
     for epoch in range(start_epoch + 1, start_epoch + args.epochs + 1):
         model.train()
         losses = []
