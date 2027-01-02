@@ -316,6 +316,7 @@ class RuntimeHttpTests(unittest.TestCase):
                 result = Image.open(io.BytesIO(generated.content))
                 self.assertEqual(result.n_frames, 3)
 
+    @unittest.skipIf(torch is None, "PyTorch and Pillow are required for media API tests.")
     def test_media_upload_rejects_wrong_task_checkpoint(self):
         from backend.still_video_train import StillImageVideoNet
         with tempfile.TemporaryDirectory() as tmp:
