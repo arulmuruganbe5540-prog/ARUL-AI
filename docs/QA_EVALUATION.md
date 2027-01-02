@@ -105,3 +105,22 @@ its scores guide remediation. Keep a separate, untouched `tamil_qa_final_test.js
 one-time final assessment after all rounds and remediation, before claiming mastery. Image-to-image, video,
 coding, mathematics, Tamil, and English will need capability-specific held-out
 tasks and metrics; this Q&A evaluator does not certify those tasks.
+
+
+## Capability-specific benchmark
+
+Attach a separate `tamil_capability_test.jsonl` to Kaggle Input to evaluate
+math, Python code, text QA, and explicitly unsupported media task records after
+each training round. Every record has `task_type`, `question`, and
+`expected_answer`; `task_type` is one of `math`, `code`, `text`,
+`image`, or `video`. Math records may set a non-negative decimal
+`tolerance`. See `backend/capability_evaluate.py` for the schema and
+scoring details.
+
+- Math: compare a single extracted numeric answer within the declared absolute tolerance; reasoning is not verified.
+- Python: parse and compare AST structure, ignoring whitespace; generated code is never executed. This is not a functional unit test.
+- Text: normalized exact match and token F1.
+- Image/video: reported as unsupported until native ARUL media models and artifact-based evaluation exist; no score is fabricated.
+
+Capability benchmark questions are checked against the training Q&A corpus for
+exact normalized overlap. The report is included in the run-artifacts ZIP.
