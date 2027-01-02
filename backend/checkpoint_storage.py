@@ -30,7 +30,8 @@ def storage_configured() -> bool:
     if not all(os.environ.get(key, "").strip() for key in required):
         return False
     endpoint = urlparse(os.environ["ARUL_OBJECT_STORAGE_ENDPOINT"].strip())
-    return endpoint.scheme == "https" and bool(endpoint.netloc)\n
+    return endpoint.scheme == "https" and bool(endpoint.netloc)
+
 
 def validate_approved_archive(path: Path) -> dict[str, Any]:
     """Validate archive structure and SHA-256 values before accepting a model."""
