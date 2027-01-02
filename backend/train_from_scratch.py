@@ -67,6 +67,23 @@ def batches(ids: torch.Tensor, batch_size: int, seq_len: int, device: str):
     return x.to(device), y.to(device)
 
 
+def evaluation_batches(ids: torch.Tensor, batch_size: int, seq_len: int,
+                      device: str, eval_batches: int):
+    """Return deterministic, evenly spaced windows across held-out tokens."""
+    max_start = len(ids) - seq_len - 1
+    if max_start <= 0:
+        raise ValueError("Validation corpus is too small for the configured sequence length.")
+    total_windows = batch_size * eval_batches
+    starts = torch.linspace(0, max_start, steps=total_windows).round().long().tolist()
+    result = []
+    for offset in range(0, total_windows, batch_size):
+        selected = starts[offset:offset + batch_size]
+        x = torch.stack([ids[i:i + seq_len] for i in selected])
+        y = torch.stack([ids[i + 1:i + seq_len + 1] for i in selected])
+        result.append((x.to(device), y.to(device)))
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", default="data/tamil_corpus.txt")
@@ -181,8 +198,10 @@ def main():
     def validation_loss(eval_batches: int = args.eval_batches) -> float:
         model.eval()
         values = []
-        for _ in range(eval_batches):
-            x_val, y_val = batches(validation_ids, args.batch_size, args.seq_len, device)
+        fixed_windows = evaluation_batches(
+            validation_ids, args.batch_size, args.seq_len, device, eval_batches
+        )
+        for x_val, y_val in fixed_windows:
             logits_val = model(x_val)
             values.append(F.cross_entropy(
                 logits_val.reshape(-1, config["vocab_size"]), y_val.reshape(-1)
@@ -239,6 +258,7 @@ def main():
                 "validation_loss": val_loss,
                 "validation_fraction": args.validation_fraction,
                 "eval_batches": args.eval_batches,
+                "validation_sampling": "fixed_evenly_spaced_windows",
                 "best_validation_loss": best_validation_loss,
             }
         metrics_path = out_dir / "training.json"
