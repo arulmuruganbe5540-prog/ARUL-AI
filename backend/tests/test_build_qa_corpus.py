@@ -29,6 +29,46 @@ class BuildQACorpusTests(unittest.TestCase):
             self.assertEqual(sources[0]["records"], 1)
             self.assertEqual(duplicates, 1)
 
+    def test_adds_explicit_tamil_english_math_and_code_task_prompts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "skills.jsonl"
+            base = {
+                "source_name": "Original skill examples",
+                "origin": "Original writing for ARUL",
+                "license_or_permission": "Permission granted for ARUL training",
+                "collected_on": "2027-01-02",
+            }
+            rows = [
+                {**base, "task_type": "text", "language": "ta", "question": "தமிழ் என்றால் என்ன?", "answer": "தமிழ் ஒரு மொழி."},
+                {**base, "task_type": "text", "language": "en", "question": "What is Tamil?", "answer": "Tamil is a language."},
+                {**base, "task_type": "math", "language": "ta", "question": "2 + 2 எவ்வளவு?", "answer": "4"},
+                {**base, "task_type": "code", "language": "en", "question": "Print the number one.", "answer": "print(1)"},
+            ]
+            path.write_text("\\n".join(json.dumps(row, ensure_ascii=False) for row in rows), encoding="utf-8")
+            corpus, sources, duplicates = build_records(path)
+            self.assertIn("தமிழில் பதில் அளி: தமிழ் என்றால் என்ன?", corpus)
+            self.assertIn("Answer in English: What is Tamil?", corpus)
+            self.assertIn("கணிதப் பயிற்சி: 2 + 2 எவ்வளவு?", corpus)
+            self.assertIn("Python coding task: Print the number one.", corpus)
+            self.assertEqual(duplicates, 0)
+            self.assertEqual(sources[0]["records"], 4)
+            self.assertEqual(sources[0]["task_counts"]["text:ta"], 1)
+            self.assertEqual(sources[0]["task_counts"]["text:en"], 1)
+            self.assertEqual(sources[0]["task_counts"]["math:ta"], 1)
+            self.assertEqual(sources[0]["task_counts"]["code:en"], 1)
+
+    def test_rejects_image_video_until_native_media_trainer_exists(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "media.jsonl"
+            row = {
+                "task_type": "image", "question": "ஒரு பூனை படம் உருவாக்கு", "answer": "image",
+                "source_name": "Original", "origin": "Original", "license_or_permission": "Permission",
+                "collected_on": "2027-01-02",
+            }
+            path.write_text(json.dumps(row, ensure_ascii=False), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "native media trainer"):
+                build_records(path)
+
     def test_rejects_same_question_with_conflicting_answers(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "qa.jsonl"
