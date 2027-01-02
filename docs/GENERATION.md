@@ -122,3 +122,27 @@ The training code does not download pretrained weights, call an AI API, or
 fetch remote datasets. It requires a local rights-cleared dataset and a
 PyTorch/Pillow environment. Small CPU tests validate the code path; useful
 training needs an available GPU and a much larger, well-curated dataset.
+
+
+## Run the original media checkpoints
+
+Translate one source image using a trained paired-image checkpoint:
+
+~~~bash
+python backend/media_generate.py --task image \
+  --checkpoint models/arul-image-v0/best.pt \
+  --input data/source.png --output outputs/translated.png
+~~~
+
+Generate a short autoregressive continuation from ordered seed frames:
+
+~~~bash
+python backend/media_generate.py --task video \
+  --checkpoint models/arul-video-v0/best.pt \
+  --input data/seed-frames --output outputs/arul-video \
+  --frames 16
+~~~
+
+The video command saves numbered PNG frames and an animated GIF. Autoregressive
+predictions can blur or drift over time; this is a proof-of-pipeline baseline,
+not cinematic video synthesis.
