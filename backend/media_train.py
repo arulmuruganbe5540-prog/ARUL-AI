@@ -173,10 +173,11 @@ def evaluate(model, loader, device):
     return {key: round(value / max(count, 1), 6) for key, value in totals.items()} | {"samples": count}
 
 
-def save_checkpoint(out: Path, model, optimizer, epoch: int, config: dict, metrics: dict, best: bool):
+def save_checkpoint(out: Path, model, optimizer, epoch: int, config: dict, metrics: dict, best: bool, best_mae: float, dataset_sha256: str):
     out.mkdir(parents=True, exist_ok=True)
     state = {"epoch": epoch, "config": config, "model": model.state_dict(),
              "optimizer": optimizer.state_dict(), "validation": metrics,
+             "best_validation_mae": best_mae, "dataset_sha256": dataset_sha256,
              "architecture": "arul_original_scratch"}
     for name in (["latest.pt", "best.pt"] if best else ["latest.pt"]):
         temporary = out / (name + ".tmp")
@@ -184,7 +185,8 @@ def save_checkpoint(out: Path, model, optimizer, epoch: int, config: dict, metri
         os.replace(temporary, out / name)
     (out / "training.json").write_text(json.dumps({
         "epoch": epoch, "config": config, "validation": metrics,
-        "best_checkpoint": best, "weights_origin": "random_initialization",
+        "best_checkpoint": best, "best_validation_mae": best_mae,
+        "dataset_sha256": dataset_sha256, "weights_origin": "random_initialization",
         "pretrained_weights": False, "external_ai_api": False,
     }, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -213,15 +215,21 @@ def train(args):
     val_loader = DataLoader(val_set, batch_size=args.batch_size, shuffle=False, num_workers=0)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
     out = Path(args.out)
+    dataset_files = sorted(p for p in root.rglob("*") if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS)
+    manifest = "\n".join(f"{p.relative_to(root).as_posix()}:{p.stat().st_size}" for p in dataset_files)
+    dataset_sha256 = hashlib.sha256(manifest.encode("utf-8")).hexdigest()
     best_mae = float("inf")
+    start_epoch = 0
     if (out / "latest.pt").exists():
         state = torch.load(out / "latest.pt", map_location=device, weights_only=False)
-        if state.get("config") == config and state.get("architecture") == "arul_original_scratch":
+        if (state.get("config") == config and state.get("architecture") == "arul_original_scratch"
+                and state.get("dataset_sha256") == dataset_sha256):
             model.load_state_dict(state["model"])
             optimizer.load_state_dict(state["optimizer"])
-            best_mae = float(state.get("validation", {}).get("mae", best_mae))
-            print(f"Resuming at epoch {state.get('epoch', 0)}")
-    for epoch in range(1, args.epochs + 1):
+            best_mae = float(state.get("best_validation_mae", state.get("validation", {}).get("mae", best_mae)))
+            start_epoch = int(state.get("epoch", 0))
+            print(f"Resuming at epoch {start_epoch}")
+    for epoch in range(start_epoch + 1, start_epoch + args.epochs + 1):
         model.train()
         losses = []
         for inputs, targets in train_loader:
@@ -238,7 +246,7 @@ def train(args):
         improved = metrics["mae"] < best_mae
         if improved:
             best_mae = metrics["mae"]
-        save_checkpoint(out, model, optimizer, epoch, config, metrics, improved)
+        save_checkpoint(out, model, optimizer, epoch, config, metrics, improved, best_mae, dataset_sha256)
         print(json.dumps({"epoch": epoch, "device": device, **metrics}, ensure_ascii=False))
     print(f"Completed {args.task} baseline. Output: {out}")
 
