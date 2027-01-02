@@ -81,7 +81,7 @@ def read_test_records(path: Path, training_corpus: Path | None = None) -> list[d
         # text corpus cannot be reliably compared with a Q&A test set, so fail
         # closed instead of reporting a misleading leakage-free score.
         training_questions = re.findall(
-            r"<\\|user\\|>\\s*(.*?)\\s*<\\|assistant\\|>",
+            r"<\|user\|>\s*(.*?)\s*<\|assistant\|>",
             training_text,
             flags=re.DOTALL,
         )
