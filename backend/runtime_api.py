@@ -253,11 +253,6 @@ def data_quality_report(authorization: Optional[str] = Header(default=None)):
 def start_training(request: TrainingRequest, authorization: Optional[str] = Header(default=None)):
     global _process, _last_output, _last_error, _active_mode
     require_token(authorization)
-    if _torch_runtime() is None:
-        raise HTTPException(
-            status_code=503,
-            detail="PyTorch is not installed in this lightweight runtime. Run training on the Kaggle GPU notebook, then upload the resulting checkpoint.",
-        )
     with _lock:
         if _process is not None and _process.poll() is None:
             raise HTTPException(status_code=409, detail="A training run is already active.")
@@ -275,6 +270,11 @@ def start_training(request: TrainingRequest, authorization: Optional[str] = Head
                 status_code=400,
                 detail="Training blocked by the data-readiness check: " + summary
                 + " Review the Training Data Quality Manager before retrying.",
+            )
+        if _torch_runtime() is None:
+            raise HTTPException(
+                status_code=503,
+                detail="PyTorch is not installed in this lightweight runtime. Run training on the Kaggle GPU notebook, then upload the resulting checkpoint.",
             )
         command = [
             sys.executable, str(TRAINER),
@@ -397,17 +397,17 @@ async def upload_v17_training_inputs(
 def start_v17_finetuning(request: FineTuneRequest, authorization: Optional[str] = Header(default=None)):
     global _process, _last_output, _last_error, _active_mode
     require_token(authorization)
-    if _torch_runtime() is None:
-        raise HTTPException(
-            status_code=503,
-            detail="PyTorch is not installed in this lightweight runtime. Run fine-tuning on the Kaggle GPU notebook.",
-        )
     with _lock:
         if _process is not None and _process.poll() is None:
             raise HTTPException(status_code=409, detail="A training run is already active.")
         missing = [str(path.name) for path in (V17_TRAINER, V17_CHECKPOINT, V17_TOKENIZER, V17_CORPUS) if not path.is_file()]
         if missing:
             raise HTTPException(status_code=400, detail="Upload v17 model ZIP and training corpus first. Missing: " + ", ".join(missing))
+        if _torch_runtime() is None:
+            raise HTTPException(
+                status_code=503,
+                detail="PyTorch is not installed in this lightweight runtime. Run fine-tuning on the Kaggle GPU notebook.",
+            )
         command = [
             sys.executable, str(V17_TRAINER),
             "--checkpoint", str(V17_CHECKPOINT), "--tokenizer", str(V17_TOKENIZER),
