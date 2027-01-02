@@ -54,6 +54,46 @@ class RuntimeHttpTests(unittest.TestCase):
         self.assertEqual(allowed.json()["status"], "review")
 
 
+
+    def test_runtime_qa_evaluation_rejects_training_overlap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            corpus = Path(tmp) / "training.txt"
+            corpus.write_text(
+                "<|user|>\\nதமிழ் என்றால் என்ன?\\n<|assistant|>\\nதமிழ் ஒரு மொழி.\\n",
+                encoding="utf-8",
+            )
+            record = runtime_api.QARecord(
+                question="  தமிழ்   என்றால் என்ன? ",
+                expected_answer="தமிழ் ஒரு மொழி.",
+            )
+            with self.assertRaises(ValueError) as caught:
+                runtime_api._validate_runtime_test_records([record], corpus)
+            self.assertIn("leakage detected", str(caught.exception))
+
+    def test_runtime_qa_evaluation_rejects_duplicate_questions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            corpus = Path(tmp) / "training.txt"
+            corpus.write_text(
+                "<|user|>\\nபூமி என்றால் என்ன?\\n<|assistant|>\\nகோள்.\\n",
+                encoding="utf-8",
+            )
+            records = [
+                runtime_api.QARecord(question="மழை என்றால் என்ன?", expected_answer="நீர்."),
+                runtime_api.QARecord(question=" மழை   என்றால் என்ன? ", expected_answer="மழைநீர்."),
+            ]
+            with self.assertRaises(ValueError) as caught:
+                runtime_api._validate_runtime_test_records(records, corpus)
+            self.assertIn("duplicate questions", str(caught.exception))
+
+    def test_runtime_qa_evaluation_fails_closed_for_plain_text_corpus(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            corpus = Path(tmp) / "training.txt"
+            corpus.write_text("இது சாதாரண தமிழ் பயிற்சி உரை.", encoding="utf-8")
+            record = runtime_api.QARecord(question="மழை என்றால் என்ன?", expected_answer="நீர்.")
+            with self.assertRaises(ValueError) as caught:
+                runtime_api._validate_runtime_test_records([record], corpus)
+            self.assertIn("cannot verify held-out test separation", str(caught.exception))
+
     def test_qa_evaluation_requires_token(self):
         response = self.client.post("/v1/model/evaluate", json={
             "records": [{"question": "வணக்கம்", "expected_answer": "வணக்கம்"}]
