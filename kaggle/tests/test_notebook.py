@@ -1,4 +1,5 @@
 """Static checks for the private Kaggle notebook package."""
+import ast
 import json
 import unittest
 from pathlib import Path
@@ -83,6 +84,23 @@ class KaggleNotebookTests(unittest.TestCase):
         self.assertIn("fine_tune_v17", source)
         self.assertIn("latest.pt", source)
         self.assertIn("tokenizer.json", source)
+
+    def test_python_cells_compile_after_removing_ipython_magics(self):
+        for index, cell in enumerate(self.notebook.get("cells", [])):
+            if cell.get("cell_type") != "code":
+                continue
+            lines = []
+            for line in cell.get("source", []):
+                stripped = line.lstrip()
+                if stripped.startswith("%") or stripped.startswith("!"):
+                    continue
+                lines.append(line)
+            source = "".join(lines)
+            if source.strip():
+                try:
+                    ast.parse(source, filename=f"notebook-cell-{index}")
+                except SyntaxError as exc:
+                    self.fail(f"Notebook cell {index} has invalid Python syntax: {exc}")
 
     def test_notebook_does_not_embed_credentials(self):
         source = "\\n".join(self.cells).lower()
