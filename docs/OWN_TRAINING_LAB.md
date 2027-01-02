@@ -63,3 +63,22 @@ python -m backend.evaluate --data data/heldout_test.txt --checkpoint models/arul
 ```
 
 The evaluator checks that the checkpoint and tokenizer fingerprints match, records the test file SHA-256, and reports token-weighted next-token loss and perplexity. Keep this test file separate and do not tune model settings against it repeatedly; otherwise it stops being an independent test set. The report does not measure factual accuracy, instruction following, safety, or Tamil conversational usefulness. Those need a human-reviewed prompt/answer benchmark.
+
+## Phase 6 — website-driven v17 fine-tuning
+
+Cloud Lab now includes a separate v17 upload and fine-tuning path:
+- Upload the user's ARUL v17 ZIP (must contain `latest.pt` and `tokenizer.json`) plus a reviewed UTF-8 Tamil corpus from the website.
+- The runtime validates the ZIP structure, tokenizer JSON, corpus encoding, minimum text length, and paragraph count before saving inputs.
+- The authenticated `POST /v1/training/v17/start` route launches only the fixed `backend/finetune_checkpoint.py` command with bounded numeric parameters. It never executes notebook cells or arbitrary uploaded code.
+- The original v17 checkpoint is read-only. Fine-tuning writes to a separate `arul-v17-finetuned` output folder.
+- The model generation endpoint prefers the fine-tuned v17 checkpoint when available, otherwise it uses the scratch v2 checkpoint.
+- Runtime status reports v17 input readiness and fine-tuning metrics. Model Versions lists v17 and scratch checkpoints separately.
+- `python-multipart` is required for authenticated browser uploads.
+
+### Persistent runtime storage
+
+Set `ARUL_DATA_DIR` and `ARUL_MODEL_DIR` to persistent writable directories on the runtime host. If unset, the API uses the repository's `data/` and `models/` directories. Do not run this service on ephemeral storage for real training: uploads and checkpoints would be lost on restart/redeploy. Keep the runtime behind HTTPS, restrict `ARUL_ALLOWED_ORIGINS` to the Cloud Lab origin, use a long random `ARUL_RUNTIME_TOKEN`, and restrict access to the Cloud Lab administrator.
+
+### Not yet a live GPU deployment
+
+These code changes provide website-driven upload and training controls, but they do not provision a GPU or create a hosted runtime automatically. A persistent compute host with PyTorch and sufficient RAM/VRAM must be connected and verified before the website can actually start training. The existing static GitHub Pages host cannot run the Python training process. Do not start training until the runtime health check, persistent storage, GPU/CPU device report, upload test, and short fine-tuning smoke test all pass. No production merge or paid service has been authorized by this phase.
