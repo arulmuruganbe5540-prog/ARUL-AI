@@ -59,11 +59,7 @@ class CheckpointStorageTests(unittest.TestCase):
 
     def test_rejects_wrong_architecture(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = self.make_archive(Path(tmp))
-            with zipfile.ZipFile(path, "a") as archive:
-                manifest = json.loads(archive.read("manifest.json"))
-                manifest["config"]["layers"] = 4
-                archive.writestr("manifest.json", json.dumps(manifest))
+            path = self.make_archive(Path(tmp), layers=4)
             with self.assertRaisesRegex(ValueError, "architecture"):
                 checkpoint_storage.validate_approved_archive(path)
 
