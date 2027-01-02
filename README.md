@@ -52,6 +52,9 @@ A genuinely original foundation model requires large amounts of lawful training 
 - [x] Add per-round math, text, and Python AST benchmark scoring; route weak supported domains to separate remedial training data
 - [x] Add Tamil/English language labels and math/code task prompts to the Q&A corpus builder
 - [x] Connect the protected capability evaluation endpoint and Cloud Lab test panel
+- [x] Add original from-scratch image-to-image, next-frame video, and single-image-conditioned video research models with held-out pixel metrics
+- [x] Add authenticated media checkpoint upload and image/GIF inference endpoints with safe checkpoint loading and source-image limits
+- [x] Connect Cloud Lab media checkpoint upload, generation, preview, and download controls
 - [x] Add original from-scratch paired image-to-image and video next-frame research baselines with per-epoch held-out pixel metrics and resumable checkpoints
 - [x] Add an original single-image-conditioned video frame research baseline with held-out clip evaluation, resumable checkpoints, and GIF inference
 - [ ] Build a useful general image-to-image / single-image-to-video generator and add perceptual/human-reviewed evaluation
