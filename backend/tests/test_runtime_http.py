@@ -43,6 +43,45 @@ class RuntimeHttpTests(unittest.TestCase):
         self.assertFalse(response.json()["capabilities"]["model_compute_available"])
         self.assertEqual(response.json()["capabilities"]["device"], "unavailable")
 
+    def test_model_status_requires_bearer_token(self):
+        response = self.client.get("/v1/model/status")
+        self.assertEqual(response.status_code, 401)
+
+    def test_model_status_reports_missing_checkpoint_and_torch(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+             patch.object(runtime_api, "OUTPUT", Path(tmp)), \
+             patch.object(runtime_api, "V17_OUTPUT", Path(tmp) / "v17"), \
+             patch.object(runtime_api, "_torch_runtime", return_value=None):
+            response = self.client.get(
+                "/v1/model/status", headers={"Authorization": "Bearer test-secret"}
+            )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertFalse(data["checkpoint_present"])
+        self.assertFalse(data["tokenizer_present"])
+        self.assertFalse(data["pytorch_available"])
+        self.assertFalse(data["inference_prerequisites_met"])
+        self.assertIn("trained_checkpoint_missing", data["blockers"])
+        self.assertIn("pytorch_not_installed", data["blockers"])
+
+    def test_model_status_reports_prerequisites_without_claiming_inference_verified(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "best.pt").write_bytes(b"checkpoint")
+            (root / "tokenizer.json").write_text("{}", encoding="utf-8")
+            fake_torch = type("TorchStub", (), {"cuda": type("CudaStub", (), {"is_available": staticmethod(lambda: False)})})
+            with patch.object(runtime_api, "OUTPUT", root), \
+                 patch.object(runtime_api, "V17_OUTPUT", root / "v17"), \
+                 patch.object(runtime_api, "_torch_runtime", return_value=fake_torch):
+                response = self.client.get(
+                    "/v1/model/status", headers={"Authorization": "Bearer test-secret"}
+                )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data["inference_prerequisites_met"])
+        self.assertEqual(data["device"], "cpu")
+        self.assertIn("real generation request", data["note"])
+
     def test_status_requires_bearer_token(self):
         response = self.client.get("/v1/training/status")
         self.assertEqual(response.status_code, 401)
