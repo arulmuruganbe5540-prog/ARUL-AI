@@ -22,11 +22,21 @@ from backend.data_quality import inspect_corpus
 import hashlib
 import hmac
 import json
+import tempfile
+import zipfile
+from fastapi import UploadFile, File
 
 ROOT = Path(__file__).resolve().parents[1]
 TRAINER = ROOT / "backend" / "train_from_scratch.py"
 CORPUS = ROOT / "data" / "tamil_corpus.txt"
 OUTPUT = ROOT / "models" / "arul-tiny-v2"
+V17_INPUT = ROOT / "data" / "v17-source"
+V17_CHECKPOINT = V17_INPUT / "latest.pt"
+V17_TOKENIZER = V17_INPUT / "tokenizer.json"
+V17_CORPUS = ROOT / "data" / "v17-finetune.txt"
+V17_OUTPUT = ROOT / "models" / "arul-v17-finetuned"
+V17_TRAINER = ROOT / "backend" / "finetune_checkpoint.py"
+V17_LOG_FILE = V17_OUTPUT / "runtime.log"
 TOKEN = os.environ.get("ARUL_RUNTIME_TOKEN", "")
 
 app = FastAPI(title="ARUL Private Training Runtime", version="0.2.0")
@@ -37,6 +47,7 @@ _lock = threading.Lock()
 _process: Optional[subprocess.Popen] = None
 _last_output = ""
 _last_error = ""
+_active_mode = "idle"
 LOG_FILE = OUTPUT / "runtime.log"
 
 
@@ -68,6 +79,15 @@ class TrainingRequest(BaseModel):
     validation_fraction: float = Field(default=0.1, ge=0.05, le=0.3)
 
 
+class FineTuneRequest(BaseModel):
+    steps: int = Field(default=500, ge=1, le=5000)
+    batch_size: int = Field(default=4, ge=1, le=32)
+    save_every: int = Field(default=50, ge=1, le=500)
+    learning_rate: float = Field(default=0.00001, gt=0, le=0.001)
+    validation_fraction: float = Field(default=0.1, ge=0.05, le=0.3)
+    eval_batches: int = Field(default=10, ge=1, le=100)
+
+
 def _torch_runtime():
     """Load PyTorch only when a model/compute endpoint needs it."""
     try:
@@ -77,14 +97,18 @@ def _torch_runtime():
         return None
 
 
-def _read_metrics():
-    metrics_path = OUTPUT / "training.json"
+def _read_metrics_from(directory: Path):
+    metrics_path = directory / "training.json"
     if not metrics_path.is_file():
         return None
     try:
         return json.loads(metrics_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+
+
+def _read_metrics():
+    return _read_metrics_from(OUTPUT)
 
 
 def _validate_runtime_test_records(records: list[QARecord], training_corpus: Path = CORPUS) -> None:
@@ -144,11 +168,15 @@ def training_status(authorization: Optional[str] = Header(default=None)):
         {"device": "unavailable", "gpu_name": None,
          "detail": "PyTorch is not installed in this runtime."}
     )
+    active_log = V17_LOG_FILE if _active_mode == "v17_finetune" else LOG_FILE
     return {
         "running": running,
+        "active_mode": _active_mode,
+        "v17_source_ready": all(path.is_file() for path in (V17_CHECKPOINT, V17_TOKENIZER, V17_CORPUS)),
+        "v17_training_metrics": _read_metrics_from(V17_OUTPUT),
         "pid": _process.pid if running and _process else None,
         "return_code": None if running or _process is None else _process.returncode,
-        "recent_output": LOG_FILE.read_text(encoding="utf-8", errors="replace")[-6000:] if LOG_FILE.is_file() else _last_output[-6000:],
+        "recent_output": active_log.read_text(encoding="utf-8", errors="replace")[-6000:] if active_log.is_file() else _last_output[-6000:],
         "recent_error": _last_error[-2000:],
         "corpus_present": CORPUS.is_file(),
         "checkpoint_present": (OUTPUT / "latest.pt").is_file(),
@@ -166,7 +194,7 @@ def data_quality_report(authorization: Optional[str] = Header(default=None)):
 
 @app.post("/v1/training/start")
 def start_training(request: TrainingRequest, authorization: Optional[str] = Header(default=None)):
-    global _process, _last_output, _last_error
+    global _process, _last_output, _last_error, _active_mode
     require_token(authorization)
     with _lock:
         if _process is not None and _process.poll() is None:
@@ -208,9 +236,125 @@ def start_training(request: TrainingRequest, authorization: Optional[str] = Head
                 )
             _last_output = f"Started ARUL trainer (pid={_process.pid})."
             _last_error = ""
+            _active_mode = "scratch"
         except OSError as exc:
             raise HTTPException(status_code=500, detail=f"Could not start trainer: {exc}") from exc
         return {"started": True, "pid": _process.pid, "message": "ARUL-owned training script started."}
+
+
+@app.post("/v1/training/v17/upload")
+async def upload_v17_training_inputs(
+    model_zip: UploadFile = File(...),
+    corpus_file: UploadFile = File(...),
+    authorization: Optional[str] = Header(default=None),
+):
+    """Upload the user's own v17 checkpoint bundle and reviewed UTF-8 fine-tuning corpus."""
+    require_token(authorization)
+    if _process is not None and _process.poll() is None:
+        raise HTTPException(status_code=409, detail="Stop the active training run before replacing v17 inputs.")
+    if not model_zip.filename or not model_zip.filename.lower().endswith(".zip"):
+        raise HTTPException(status_code=400, detail="Upload the ARUL v17 ZIP containing latest.pt and tokenizer.json.")
+    V17_INPUT.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix="arul-v17-upload-", dir=str(V17_INPUT.parent)))
+    try:
+        zip_path = staging / "model.zip"
+        size = 0
+        with zip_path.open("wb") as out:
+            while True:
+                chunk = await model_zip.read(1024 * 1024)
+                if not chunk:
+                    break
+                size += len(chunk)
+                if size > 300 * 1024 * 1024:
+                    raise HTTPException(status_code=413, detail="Model ZIP exceeds the 300 MB upload limit.")
+                out.write(chunk)
+        if not zipfile.is_zipfile(zip_path):
+            raise HTTPException(status_code=400, detail="The model upload is not a valid ZIP archive.")
+        with zipfile.ZipFile(zip_path) as archive:
+            candidates = {}
+            total_uncompressed = 0
+            for info in archive.infolist():
+                if info.is_dir():
+                    continue
+                base = Path(info.filename.replace("\\", "/")).name
+                if base in {"latest.pt", "tokenizer.json"}:
+                    if base in candidates:
+                        raise HTTPException(status_code=400, detail=f"ZIP contains duplicate {base} entries.")
+                    total_uncompressed += info.file_size
+                    candidates[base] = info
+            if set(candidates) != {"latest.pt", "tokenizer.json"}:
+                raise HTTPException(status_code=400, detail="ZIP must contain exactly one latest.pt and one tokenizer.json.")
+            if total_uncompressed > 1024 * 1024 * 1024:
+                raise HTTPException(status_code=413, detail="Uncompressed model files exceed the 1 GB limit.")
+            for name, info in candidates.items():
+                with archive.open(info) as src, (staging / name).open("wb") as dst:
+                    while True:
+                        chunk = src.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        dst.write(chunk)
+        corpus_tmp = staging / "v17-finetune.txt"
+        corpus_size = 0
+        with corpus_tmp.open("wb") as out:
+            while True:
+                chunk = await corpus_file.read(1024 * 1024)
+                if not chunk:
+                    break
+                corpus_size += len(chunk)
+                if corpus_size > 100 * 1024 * 1024:
+                    raise HTTPException(status_code=413, detail="Training corpus exceeds the 100 MB upload limit.")
+                out.write(chunk)
+        try:
+            corpus_text = corpus_tmp.read_text(encoding="utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise HTTPException(status_code=400, detail="Training corpus must be UTF-8.") from exc
+        if len(corpus_text.strip()) < 500 or len([p for p in corpus_text.split("\\n\\n") if p.strip()]) < 5:
+            raise HTTPException(status_code=400, detail="Corpus needs at least 500 non-whitespace characters and 5 separate paragraphs.")
+        # Verify tokenizer JSON structure without loading untrusted PyTorch pickle data.
+        try:
+            tokenizer_data = json.loads((staging / "tokenizer.json").read_text(encoding="utf-8"))
+            if not isinstance(tokenizer_data, dict):
+                raise ValueError("Tokenizer JSON must be an object.")
+        except (OSError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail="tokenizer.json is invalid.") from exc
+        V17_INPUT.mkdir(parents=True, exist_ok=True)
+        V17_CORPUS.parent.mkdir(parents=True, exist_ok=True)
+        for name in ("latest.pt", "tokenizer.json"):
+            os.replace(staging / name, V17_INPUT / name)
+        os.replace(corpus_tmp, V17_CORPUS)
+        return {"uploaded": True, "checkpoint_bytes": (V17_CHECKPOINT.stat().st_size), "tokenizer_bytes": V17_TOKENIZER.stat().st_size, "corpus_bytes": V17_CORPUS.stat().st_size, "source_files": ["latest.pt", "tokenizer.json", "v17-finetune.txt"]}
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
+
+@app.post("/v1/training/v17/start")
+def start_v17_finetuning(request: FineTuneRequest, authorization: Optional[str] = Header(default=None)):
+    global _process, _last_output, _last_error, _active_mode
+    require_token(authorization)
+    with _lock:
+        if _process is not None and _process.poll() is None:
+            raise HTTPException(status_code=409, detail="A training run is already active.")
+        missing = [str(path.name) for path in (V17_TRAINER, V17_CHECKPOINT, V17_TOKENIZER, V17_CORPUS) if not path.is_file()]
+        if missing:
+            raise HTTPException(status_code=400, detail="Upload v17 model ZIP and training corpus first. Missing: " + ", ".join(missing))
+        command = [
+            sys.executable, str(V17_TRAINER),
+            "--checkpoint", str(V17_CHECKPOINT), "--tokenizer", str(V17_TOKENIZER),
+            "--data", str(V17_CORPUS), "--out", str(V17_OUTPUT),
+            "--steps", str(request.steps), "--batch-size", str(request.batch_size),
+            "--save-every", str(request.save_every), "--learning-rate", str(request.learning_rate),
+            "--validation-fraction", str(request.validation_fraction), "--eval-batches", str(request.eval_batches),
+        ]
+        try:
+            V17_OUTPUT.mkdir(parents=True, exist_ok=True)
+            with V17_LOG_FILE.open("w", encoding="utf-8") as log_handle:
+                _process = subprocess.Popen(command, cwd=ROOT, stdout=log_handle, stderr=subprocess.STDOUT, text=True, shell=False)
+            _last_output = f"Started ARUL v17 fine-tuning (pid={_process.pid})."
+            _last_error = ""
+            _active_mode = "v17_finetune"
+        except OSError as exc:
+            raise HTTPException(status_code=500, detail=f"Could not start v17 fine-tuning: {exc}") from exc
+        return {"started": True, "mode": "v17_finetune", "pid": _process.pid, "message": "ARUL v17 fine-tuning started; original checkpoint remains read-only."}
 
 
 @app.post("/v1/training/stop")
@@ -234,6 +378,11 @@ def training_versions(authorization: Optional[str] = Header(default=None)):
     """List checkpoint metadata without exposing checkpoint bytes."""
     require_token(authorization)
     versions = []
+    for directory, prefix in ((V17_OUTPUT, "v17-"), (OUTPUT, "scratch-")):
+        if directory.is_dir():
+            for path in sorted(directory.glob("*.pt"), reverse=True):
+                stat = path.stat()
+                versions.append({"name": prefix + path.name, "size_bytes": stat.st_size, "modified_at": stat.st_mtime})
     if OUTPUT.is_dir():
         best = OUTPUT / "best.pt"
         if best.is_file():
