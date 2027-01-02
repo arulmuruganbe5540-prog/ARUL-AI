@@ -113,8 +113,9 @@ Attach a separate `tamil_capability_test.jsonl` to Kaggle Input to evaluate
 math, Python code, text QA, and explicitly unsupported media task records after
 each training round. Every record has `task_type`, `question`, and
 `expected_answer`; `task_type` is one of `math`, `code`, `text`,
-`image`, or `video`. Math records may set a non-negative decimal
-`tolerance`. See `backend/capability_evaluate.py` for the schema and
+`image`, or `video`. Optional `language` (`ta` or `en`) separates Tamil and
+English scores (for example `text_ta` and `text_en`). Math records may set a
+non-negative decimal `tolerance`. See `backend/capability_evaluate.py` for the schema and
 scoring details. The machine-readable record schema is\n\`data/schemas/capability_test.schema.json\`.
 
 - Math: compare a single extracted numeric answer within the declared absolute tolerance; reasoning is not verified.
@@ -132,3 +133,14 @@ It accepts the same typed record fields as the Kaggle benchmark and requires
 the runtime bearer token. It checks held-out question separation against the
 active training corpus, returns per-domain metrics, and never executes
 generated Python. Keep the token server-side; do not put it in browser code.
+
+
+## Training mixed Tamil, English, maths and code
+
+The existing `backend/build_qa_corpus.py` now accepts optional
+`task_type` (`text`, `math`, or `code`) and `language` (`ta` or `en`)
+fields in the same approved Q&A training JSONL. It adds explicit skill
+instructions to the user prompt and records task counts in the provenance
+manifest. Omit these optional fields for backwards-compatible general Q&A.
+Image/video training records are rejected by this text-corpus builder until
+native media training pipelines exist.
