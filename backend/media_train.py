@@ -220,13 +220,13 @@ def train(args):
         train_set = PairedImageDataset(root, args.size, "train")
         val_set = PairedImageDataset(root, args.size, "validation")
         model = ImageTranslationNet(args.base_channels).to(device)
-        config = {"task": "image_to_image", "size": args.size, "base_channels": args.base_channels}
+        config = {"task": "image_to_image", "size": args.size, "base_channels": args.base_channels, "batch_size": args.batch_size, "learning_rate": args.learning_rate}
     else:
         train_set = VideoClipDataset(root, args.size, args.input_frames, "train")
         val_set = VideoClipDataset(root, args.size, args.input_frames, "validation")
         model = NextFrameNet(args.input_frames, args.base_channels).to(device)
         config = {"task": "video_next_frame_prediction", "size": args.size,
-                  "input_frames": args.input_frames, "base_channels": args.base_channels}
+                  "input_frames": args.input_frames, "base_channels": args.base_channels, "batch_size": args.batch_size, "learning_rate": args.learning_rate}
     train_loader = DataLoader(train_set, batch_size=args.batch_size, shuffle=True, num_workers=0)
     val_loader = DataLoader(val_set, batch_size=args.batch_size, shuffle=False, num_workers=0)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
