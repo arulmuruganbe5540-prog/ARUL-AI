@@ -44,6 +44,8 @@ jobs:
           node-version: "20"
       - name: Check Cloud Lab frontend
         run: node web/tests/cloud-lab.test.cjs
+      - name: Check ARUL Chat frontend
+        run: node web/tests/chat.test.cjs
       - name: Install browser test runner
         run: |
           npm init -y
