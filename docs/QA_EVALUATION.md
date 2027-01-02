@@ -63,3 +63,38 @@ The notebook converts this training JSONL into ARUL role-formatted text. A
 separate `tamil_qa_test.jsonl` is used only for evaluation and must not repeat
 training questions. Keep the held-out test set private and do not tune the
 model repeatedly against it.
+
+## Automatic evaluation after every Kaggle training round
+
+The Kaggle training loop evaluates the newly completed checkpoint before it
+starts the next round. It writes one report per round:
+`arul_round_01_evaluation.json`, `arul_round_02_evaluation.json`, and so on.
+Each report records the checkpoint step, test-file SHA-256, exact-match rate,
+mean token F1, and a suggested next action. The reports are included in the
+final run-artifacts ZIP.
+
+The current guidance bands use mean token F1 as a rough triage signal only:
+
+- 0.90–1.00: advance to the next topic/stage.
+- 0.75–0.89: prepare targeted remedial examples from separate, rights-cleared sources.
+- 0.50–0.74: plan a focused retraining round and retest.
+- Below 0.50: revisit prerequisite material and rebuild the training curriculum.
+
+These are provisional operational bands, not validated mastery thresholds.
+Token F1 is not semantic grading and can underrate valid Tamil paraphrases.
+Review per-question predictions before deciding that a capability is mastered.
+
+**Leakage protection:** the held-out test set is never copied into training or
+remediation data. If the training corpus is plain text and leakage separation
+cannot be verified, or if the evaluator fails, the notebook stops before the
+next round rather than publishing a misleading score. If no test file is
+attached, the round is explicitly marked `skipped`; no learning score is
+claimed.
+
+The current implementation reports the remediation action but does not
+automatically invent new factual answers or train on failed test questions.
+Targeted remediation requires a separate reviewed training corpus with
+verified answers and permissions. This is deliberate: using the hidden test
+answers as training material would invalidate the next score. Image-to-image,
+video, coding, mathematics, Tamil, and English will need capability-specific
+held-out tasks and metrics; this Q&A evaluator does not certify those tasks.
