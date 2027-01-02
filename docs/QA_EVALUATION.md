@@ -38,3 +38,28 @@ external AI service or execute submitted code.
 Keep the Runtime private, use HTTPS and a strong token, and do not send
 confidential test content to a Runtime you do not control. The test records
 are not written to the training corpus by this endpoint.
+
+## Preparing training Q&A records
+
+The training JSONL format is separate from the held-out test format. Each line
+must contain all six non-empty fields below:
+
+```json
+{"question":"தமிழ் என்றால் என்ன?","answer":"தமிழ் ஒரு மொழி.","source_name":"எனது சொந்தக் குறிப்புகள்","origin":"எனது சொந்தமாக எழுதிய உள்ளடக்கம்","license_or_permission":"எனது சொந்தப் படைப்பு; பயிற்சிக்கு அனுமதி உண்டு","collected_on":"2027-01-02"}
+```
+
+Use accurate source and permission details for every record. The builder does
+not verify ownership, permission, or factual correctness; it only records what
+you supply. Do not include personal, confidential, or copied material without
+the necessary rights.
+
+Exact duplicate question-and-answer pairs are skipped. If the same question
+(after case and whitespace normalization) has different answers, conversion
+stops and identifies the conflicting line. Review the source material and
+resolve the conflict before training; do not simply delete one answer without
+checking which is correct.
+
+The notebook converts this training JSONL into ARUL role-formatted text. A
+separate `tamil_qa_test.jsonl` is used only for evaluation and must not repeat
+training questions. Keep the held-out test set private and do not tune the
+model repeatedly against it.
