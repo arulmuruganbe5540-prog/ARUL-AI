@@ -67,6 +67,8 @@ class KaggleNotebookTests(unittest.TestCase):
         self.assertIn("tamil_qa_retention_test.jsonl", source)
         self.assertIn("change_from_first_round", source)
         self.assertIn("tamil_qa_remedial.jsonl", source)
+        self.assertIn("tamil_qa_final_test.jsonl", source)
+        self.assertIn("arul_qa_final_evaluation.json", source)
         self.assertIn("awaiting_separate_reviewed_data", source)
         self.assertIn("backend/finetune_checkpoint.py", source)
         self.assertIn("arul_qa_evaluation.json", source)
