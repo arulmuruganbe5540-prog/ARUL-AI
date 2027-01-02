@@ -241,6 +241,7 @@ document.getElementById("runCapabilityEvaluation").onclick=async()=>{
    let item;try{item=JSON.parse(line)}catch(e){throw new Error("வரி "+(i+1)+": JSON தவறு.")}
    if(!item||!allowed.has(item.task_type)||typeof item.question!=="string"||!item.question.trim()||typeof item.expected_answer!=="string"||!item.expected_answer.trim())throw new Error("வரி "+(i+1)+": task_type, question, expected_answer சரிபார்க்கவும்.");
    const record={task_type:item.task_type,question:item.question,expected_answer:item.expected_answer};
+   if(item.language!==undefined){if(!["ta","en"].includes(item.language))throw new Error("வரி "+(i+1)+": language ta அல்லது en ஆக இருக்க வேண்டும்.");record.language=item.language;}
    if(item.tolerance!==undefined)record.tolerance=String(item.tolerance);
    return record;
   });
