@@ -234,7 +234,7 @@ document.getElementById("runCapabilityEvaluation").onclick=async()=>{
  try{
   if(!file)throw new Error("முதலில் capability JSONL file தேர்வு செய்யவும்.");
   if(file.size>512*1024)throw new Error("Capability test file 512 KB-க்கு குறைவாக இருக்க வேண்டும்.");
-  const lines=(await file.text()).split(/\\r?\\n/).filter(x=>x.trim());
+  const lines=(await file.text()).split(/\r?\n/).filter(x=>x.trim());
   if(!lines.length||lines.length>100)throw new Error("1 முதல் 100 task records வரை இருக்க வேண்டும்.");
   const allowed=new Set(["text","math","code","image","video"]);
   const records=lines.map((line,i)=>{
@@ -271,7 +271,7 @@ document.getElementById("runQAEvaluation").onclick=async()=>{
  try{
   if(!file)throw new Error("முதலில் JSONL test file தேர்வு செய்யவும்.");
   if(file.size>256*1024)throw new Error("Test file 256 KB-க்கு குறைவாக இருக்க வேண்டும்.");
-  const lines=(await file.text()).split(/\\r?\\n/).filter(x=>x.trim());
+  const lines=(await file.text()).split(/\r?\n/).filter(x=>x.trim());
   if(!lines.length||lines.length>100)throw new Error("1 முதல் 100 கேள்விகள் வரை இருக்க வேண்டும்.");
   const records=lines.map((line,i)=>{let item;try{item=JSON.parse(line)}catch(e){throw new Error("வரி "+(i+1)+": JSON தவறு.")}if(!item||typeof item.question!=="string"||!item.question.trim()||typeof item.expected_answer!=="string"||!item.expected_answer.trim())throw new Error("வரி "+(i+1)+": question / expected_answer தேவை.");return {question:item.question,expected_answer:item.expected_answer};});
   state.textContent="ARUL மதிப்பீடு செய்கிறது…";output.textContent="Checkpoint ஏற்றி பதில்களைச் சோதிக்கிறது…";summary.replaceChildren();cases.replaceChildren();
