@@ -150,7 +150,7 @@ def read_task_records(path: Path, training_corpus: Path | None = None) -> list[d
     if training_corpus is not None:
         training_text = training_corpus.read_text(encoding="utf-8-sig")
         training_questions = re.findall(
-            r"<\\|user\\|>\\s*(.*?)\\s*<\\|assistant\\|>", training_text, flags=re.DOTALL
+            r"<\|user\|>\s*(.*?)\s*<\|assistant\|>", training_text, flags=re.DOTALL
         )
         if training_questions:
             training_keys = {normalize(q) for q in training_questions}
