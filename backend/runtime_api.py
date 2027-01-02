@@ -29,14 +29,16 @@ import zipfile
 from fastapi import UploadFile, File
 
 ROOT = Path(__file__).resolve().parents[1]
+DATA_DIR = Path(os.environ.get("ARUL_DATA_DIR", str(ROOT / "data"))).resolve()
+MODEL_DIR = Path(os.environ.get("ARUL_MODEL_DIR", str(ROOT / "models"))).resolve()
 TRAINER = ROOT / "backend" / "train_from_scratch.py"
-CORPUS = ROOT / "data" / "tamil_corpus.txt"
-OUTPUT = ROOT / "models" / "arul-tiny-v2"
-V17_INPUT = ROOT / "data" / "v17-source"
+CORPUS = DATA_DIR / "tamil_corpus.txt"
+OUTPUT = MODEL_DIR / "arul-tiny-v2"
+V17_INPUT = DATA_DIR / "v17-source"
 V17_CHECKPOINT = V17_INPUT / "latest.pt"
 V17_TOKENIZER = V17_INPUT / "tokenizer.json"
-V17_CORPUS = ROOT / "data" / "v17-finetune.txt"
-V17_OUTPUT = ROOT / "models" / "arul-v17-finetuned"
+V17_CORPUS = DATA_DIR / "v17-finetune.txt"
+V17_OUTPUT = MODEL_DIR / "arul-v17-finetuned"
 V17_TRAINER = ROOT / "backend" / "finetune_checkpoint.py"
 V17_LOG_FILE = V17_OUTPUT / "runtime.log"
 TOKEN = os.environ.get("ARUL_RUNTIME_TOKEN", "")
@@ -191,7 +193,7 @@ def training_status(authorization: Optional[str] = Header(default=None)):
 def data_quality_report(authorization: Optional[str] = Header(default=None)):
     """Return a read-only quality report for the fixed local training corpus."""
     require_token(authorization)
-    return inspect_corpus(CORPUS, ROOT / "data" / "manifest.json")
+    return inspect_corpus(CORPUS, DATA_DIR / "manifest.json")
 
 
 @app.post("/v1/training/start")
