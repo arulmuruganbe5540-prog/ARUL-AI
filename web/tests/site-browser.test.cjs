@@ -49,6 +49,18 @@ const server = http.createServer((req, res) => {
       assert.equal(response.status(), 200, "Internal page link should resolve: " + href);
     }
 
+    // ARUL Chat: page loads, example prompts work, and sending without a token requires setup (no fake response).
+    await page.goto(base + "/chat.html");
+    await page.locator(".example").first().click();
+    assert.match(await page.locator("#prompt").inputValue(), /கதையை/);
+    await page.locator("#prompt").fill("சோதனை செய்தி");
+    await page.locator("#sendBtn").click();
+    assert.equal(await page.locator("#settings").evaluate((dialog) => dialog.open), true, "Chat must request Runtime setup before sending");
+    assert.equal(await page.evaluate(() => sessionStorage.getItem("arul-runtime-token")), null, "No Runtime token should be stored before user entry");
+    await page.locator("#cancelSettings").click();
+    await page.locator("#newChat").click();
+    assert.equal(await page.locator("#welcome").count(), 1, "New chat should reset the in-memory conversation");
+
     // Training Lab: provider options, persistence, notebook actions, and export.
     await page.goto(base + "/training-lab.html");
     const provider = page.locator("#provider");
