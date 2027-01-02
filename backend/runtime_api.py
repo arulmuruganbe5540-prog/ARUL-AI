@@ -210,6 +210,10 @@ def training_status(authorization: Optional[str] = Header(default=None)):
         "corpus_present": CORPUS.is_file(),
         "checkpoint_present": (OUTPUT / "latest.pt").is_file(),
         "training_metrics": _read_metrics(),
+        "media_checkpoints": {
+            "image_to_image": (MEDIA_IMAGE_OUTPUT / "best.pt").is_file(),
+            "single_image_to_video": (MEDIA_STILL_VIDEO_OUTPUT / "best.pt").is_file(),
+        },
         "compute": compute,
     }
 
