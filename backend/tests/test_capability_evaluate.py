@@ -26,7 +26,7 @@ class CapabilityEvaluationTests(unittest.TestCase):
         self.assertTrue(result["review_required"])
 
     def test_python_code_invalid_prediction_does_not_execute(self):
-        result = compare_python_code("import os\nthis is not valid", "print('safe')")
+        result = compare_python_code("def (", "print('safe')")
         self.assertFalse(result["passed"])
         self.assertFalse(result["syntax_valid"])
 
