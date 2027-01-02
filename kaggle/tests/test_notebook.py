@@ -105,6 +105,15 @@ class KaggleNotebookTests(unittest.TestCase):
         self.assertIn("tokenizer fingerprint mismatch", source)
         self.assertIn("refusing accidental older model", source)
 
+    def test_full_training_requires_held_out_tests_and_blocks_regression(self):
+        source = "\\n".join(self.cells)
+        self.assertIn('"new-learning held-out test": qa_test_path', source)
+        self.assertIn('"old-topic retention test": retention_test_path', source)
+        self.assertIn('action != "advance"', source)
+        self.assertIn('retention_drop < -0.03', source)
+        self.assertIn("'promotion_blocked': True", source)
+        self.assertIn("Existing verified checkpoint is preserved", source)
+
     def test_gpu_worker_notebook_is_private_setup_safe_and_valid(self):
         path = ROOT / "kaggle" / "ARUL_AI_GPU_Inference_Worker.ipynb"
         notebook = json.loads(path.read_text(encoding="utf-8"))
