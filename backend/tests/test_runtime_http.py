@@ -59,7 +59,7 @@ class RuntimeHttpTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             corpus = Path(tmp) / "training.txt"
             corpus.write_text(
-                "<|user|>\\nதமிழ் என்றால் என்ன?\\n<|assistant|>\\nதமிழ் ஒரு மொழி.\\n",
+                "<|user|>\nதமிழ் என்றால் என்ன?\n<|assistant|>\nதமிழ் ஒரு மொழி.\n",
                 encoding="utf-8",
             )
             record = runtime_api.QARecord(
@@ -74,7 +74,7 @@ class RuntimeHttpTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             corpus = Path(tmp) / "training.txt"
             corpus.write_text(
-                "<|user|>\\nபூமி என்றால் என்ன?\\n<|assistant|>\\nகோள்.\\n",
+                "<|user|>\nபூமி என்றால் என்ன?\n<|assistant|>\nகோள்.\n",
                 encoding="utf-8",
             )
             records = [
