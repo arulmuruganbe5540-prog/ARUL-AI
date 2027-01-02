@@ -25,3 +25,19 @@ Only text prompts and numeric decoding settings are accepted. No Python, shell c
 5. Only after the API endpoints and worker cell pass integration tests should the Chat page offer GPU queue mode.
 
 No GPU session is started automatically and no paid resource is used.
+
+## Worker launch (after the bridge API is deployed)
+
+The existing Kaggle starter notebook clones the repository into `/kaggle/working/ARUL-AI`. After the v17 ZIP is attached as a private Kaggle Input and the Kaggle Secret is configured, add a notebook code cell and run:
+
+```python
+import subprocess, sys
+subprocess.run(
+    [sys.executable, "/kaggle/working/ARUL-AI/kaggle/gpu_inference_worker.py"],
+    check=True,
+)
+```
+
+Keep the notebook session active while using the website. The worker stops after 45 minutes; run the cell again if you want another session. The script requires CUDA, verifies the checkpoint/tokenizer fingerprint, and sends only generated text and small status metadata back to Render.
+
+The worker script is included in the repository but has not yet been run against a live Kaggle GPU. A successful CI test validates the queue/API code, not real GPU availability or checkpoint generation.
