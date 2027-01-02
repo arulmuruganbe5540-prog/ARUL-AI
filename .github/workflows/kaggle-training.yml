@@ -1,0 +1,95 @@
+name: ARUL Kaggle GPU training
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "sync_only saves the notebook; run starts Kaggle execution and may consume free quota"
+        required: true
+        type: choice
+        options:
+          - sync_only
+          - run_training
+        default: sync_only
+      accelerator:
+        description: "GPU request (only choose GPU when Kaggle quota is available)"
+        required: true
+        type: choice
+        options:
+          - NvidiaTeslaT4
+          - CPU
+        default: CPU
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arul-kaggle-training
+  cancel-in-progress: false
+
+jobs:
+  kaggle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout ARUL source
+        uses: actions/checkout@v4
+      - name: Validate Kaggle credential
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          if [ -z "$KAGGLE_API_TOKEN" ]; then
+            echo "::error::Add KAGGLE_API_TOKEN as a GitHub Actions repository secret before using this workflow."
+            exit 1
+          fi
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install official Kaggle CLI
+        run: python -m pip install --upgrade kaggle
+      - name: Sync notebook without running
+        if: inputs.action == 'sync_only'
+        run: kaggle kernels push -p kaggle --no-run
+      - name: Launch Kaggle training
+        if: inputs.action == 'run_training' && inputs.accelerator == 'NvidiaTeslaT4'
+        run: kaggle kernels push -p kaggle --timeout 7200 --accelerator NvidiaTeslaT4
+      - name: Launch Kaggle CPU run
+        if: inputs.action == 'run_training' && inputs.accelerator == 'CPU'
+        run: kaggle kernels push -p kaggle --timeout 7200
+      - name: Wait for Kaggle execution
+        if: inputs.action == 'run_training'
+        env:
+          KERNEL_ID: msarulmurugan/notebookd775482817
+        run: |
+          set +e
+          for attempt in $(seq 1 150); do
+            status="$(kaggle kernels status "$KERNEL_ID" 2>&1)"
+            code=$?
+            echo "$status"
+            if [ "$code" -ne 0 ]; then
+              echo "::warning::Kaggle status check temporarily failed."
+            elif echo "$status" | grep -Eqi 'COMPLETE|SUCCEEDED'; then
+              echo "Kaggle execution completed."
+              exit 0
+            elif echo "$status" | grep -Eqi 'ERROR|FAILED|CANCELLED'; then
+              echo "::error::Kaggle execution failed."
+              exit 1
+            fi
+            sleep 60
+          done
+          echo "::error::Timed out while waiting for Kaggle. Check the Kaggle notebook status directly."
+          exit 1
+      - name: Download Kaggle outputs
+        if: inputs.action == 'run_training'
+        run: |
+          mkdir -p arul-kaggle-output
+          kaggle kernels output msarulmurugan/notebookd775482817 -p arul-kaggle-output --force
+      - name: Upload training artifacts
+        if: always() && inputs.action == 'run_training' && hashFiles('arul-kaggle-output/**') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: arul-kaggle-training-output
+          path: arul-kaggle-output/
+          if-no-files-found: warn
+          retention-days: 14

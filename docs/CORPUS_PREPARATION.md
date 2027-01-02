@@ -46,3 +46,16 @@ The validator checks UTF-8, empty content, basic text statistics, duplicate line
 - No model training has started.
 - Passing validation does not mean the corpus is large or good enough to train a useful assistant.
 - Keep the corpus local/private until its rights and privacy have been checked.
+
+
+## Quality report
+
+Run a read-only heuristic report before training:
+
+```bash
+python backend/data_quality.py --output models/data-quality-report.json
+```
+
+The report counts total bytes/characters, non-empty and duplicate lines, Tamil-letter ratio, very short/long lines, common placeholder phrases, URL-containing lines, repeated-character patterns, and possible email/phone matches. It does not print the matched contact details. It also checks that the manifest has the expected source fields.
+
+The Cloud Lab exposes the same report through the authenticated `GET /v1/data/quality` endpoint. The scan does not upload, edit, delete, or train on any text. A `review` status means warnings exist; it is not an automatic approval. A passing report cannot verify copyright permission, factual accuracy, or model usefulness. Review all warnings and source permissions manually.

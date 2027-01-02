@@ -1,0 +1,72 @@
+"""Static checks for the private Kaggle notebook package."""
+import json
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+NOTEBOOK = ROOT / "kaggle" / "ARUL_AI_Kaggle_Import.ipynb"
+METADATA = ROOT / "kaggle" / "kernel-metadata.json"
+
+
+class KaggleNotebookTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+        cls.metadata = json.loads(METADATA.read_text(encoding="utf-8"))
+        cls.cells = [
+            "".join(cell.get("source", []))
+            for cell in cls.notebook.get("cells", [])
+            if cell.get("cell_type") == "code"
+        ]
+
+    def test_notebook_is_valid_jupyter_v4(self):
+        self.assertEqual(self.notebook.get("nbformat"), 4)
+        self.assertGreaterEqual(len(self.cells), 6)
+
+    def test_kaggle_kernel_is_private_and_gpu_is_opt_in(self):
+        self.assertEqual(self.metadata.get("id"), "msarulmurugan/notebookd775482817")
+        self.assertEqual(self.metadata.get("is_private"), "true")
+        self.assertEqual(self.metadata.get("enable_gpu"), "false")
+
+    def test_notebook_records_training_progress_and_final_report(self):
+        source = "\\n".join(self.cells)
+        for marker in (
+            "arul_run_status.json",
+            "arul_training.log",
+            "arul_run_report.json",
+            "arul_run_artifacts",
+            "training_metrics",
+            "corpus",
+        ):
+            self.assertIn(marker, source)
+
+        # Permit either compact or conventional Python dictionary spacing.
+        self.assertRegex(source, r"""['"]status['"]\s*:\s*['"]running['"]""")
+        self.assertRegex(source, r"""['"]status['"]\s*:\s*['"]completed['"]""")
+        self.assertRegex(source, r"""['"]status['"]\s*:\s*['"]failed['"]""")
+        self.assertIn('TRAINING_MODE = "full"', source)
+        self.assertIn("TRAINING_STEPS = 5000", source)
+        self.assertIn("WIDTH = 256", source)
+        self.assertIn("LAYERS = 6", source)
+        self.assertIn("'--width'", source)
+        self.assertIn("'--layers'", source)
+        self.assertIn('TRAINING_MODE == "full" and not torch.cuda.is_available()', source)
+
+        self.assertIn("tamil_qa_corpus.txt", source)
+        self.assertIn("tamil_qa.jsonl", source)
+        self.assertIn("backend/build_qa_corpus.py", source)
+        self.assertIn("tamil_qa_test.jsonl", source)
+        self.assertIn("backend/qa_evaluate.py", source)
+        self.assertIn("arul_qa_evaluation.json", source)
+        self.assertIn("Path('/kaggle/input')", source)
+        self.assertEqual(source.count("subprocess.Popen"), 1)
+
+    def test_notebook_does_not_embed_credentials(self):
+        source = "\\n".join(self.cells).lower()
+        self.assertNotIn("kaggle.json", source)
+        self.assertNotIn("authorization: bearer", source)
+        self.assertNotIn("api_token =", source)
+
+
+if __name__ == "__main__":
+    unittest.main()
