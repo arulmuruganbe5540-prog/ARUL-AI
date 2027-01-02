@@ -72,7 +72,7 @@ class CheckpointStorageTests(unittest.TestCase):
         )
         with patch.dict("os.environ", {}, clear=True):
             self.assertFalse(checkpoint_storage.storage_configured())
-        with patch.dict("os.environ", {key:"test" for key in keys}, clear=True):
+        with patch.dict("os.environ", {key:("https://storage.example.com" if key.endswith("ENDPOINT") else "test") for key in keys}, clear=True):
             self.assertTrue(checkpoint_storage.storage_configured())
 
 
