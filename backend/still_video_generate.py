@@ -23,7 +23,7 @@ def save_tensor(tensor, path):
 def generate(checkpoint: Path, source: Path, output: Path, frames: int, device: str):
     if frames < 2 or frames > 120:
         raise ValueError("--frames must be between 2 and 120")
-    state = torch.load(checkpoint, map_location=device, weights_only=False)
+    state = torch.load(checkpoint, map_location=device, weights_only=True)
     config = state.get("config", {})
     if config.get("task") != "single_image_to_video" or state.get("architecture") != "arul_original_scratch":
         raise ValueError("Checkpoint is not an ARUL single-image-to-video checkpoint.")
