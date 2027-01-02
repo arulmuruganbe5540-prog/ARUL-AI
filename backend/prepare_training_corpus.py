@@ -18,17 +18,17 @@ from typing import Any
 
 ALLOWED_LICENSES = {"CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "Public-Domain", "Explicit-Permission"}
 PATTERNS = [
-    ("email", re.compile(r"(?i)\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b")),
-    ("aadhaar_like", re.compile(r"(?<!\\d)(?:\\d[ -]?){12}(?!\\d)")),
-    ("pan_like", re.compile(r"(?i)\\b[A-Z]{5}\\d{4}[A-Z]\\b")),
-    ("indian_phone", re.compile(r"(?<!\\d)(?:\\+91[ -]?)?[6-9]\\d{9}(?!\\d)")),
+    ("email", re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")),
+    ("aadhaar_like", re.compile(r"(?<!\d)(?:\d[ -]?){12}(?!\d)")),
+    ("pan_like", re.compile(r"(?i)\b[A-Z]{5}\d{4}[A-Z]\b")),
+    ("indian_phone", re.compile(r"(?<!\d)(?:\+91[ -]?)?[6-9]\d{9}(?!\d)")),
 ]
 
 def normalize_text(value: str) -> str:
-    value = value.replace("\\ufeff", "").replace("\\r\\n", "\\n").replace("\\r", "\\n")
-    value = "\\n".join(line.rstrip() for line in value.splitlines())
-    value = re.sub(r"[\\t\\u00a0 ]+", " ", value)
-    value = re.sub(r"\\n{3,}", "\\n\\n", value)
+    value = value.replace("\ufeff", "").replace("\r\n", "\n").replace("\r", "\n")
+    value = "\n".join(line.rstrip() for line in value.splitlines())
+    value = re.sub(r"[\t\u00a0 ]+", " ", value)
+    value = re.sub(r"\n{3,}", "\n\n", value)
     return value.strip()
 
 def screen_and_redact(text: str) -> tuple[str, Counter[str]]:
@@ -102,7 +102,7 @@ def prepare(input_path: Path, output_path: Path, manifest_path: Path) -> dict[st
         raise ValueError("No eligible text records remain after approval, privacy, and duplicate checks")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
-    corpus = "\\n\\n".join(output) + "\\n"
+    corpus = "\n\n".join(output) + "\n"
     output_path.write_text(corpus, encoding="utf-8")
     report = {
         "input_file": input_path.name, "output_file": output_path.name,
@@ -113,7 +113,7 @@ def prepare(input_path: Path, output_path: Path, manifest_path: Path) -> dict[st
         "sources": source_rows,
         "warning": "Automated pattern screening cannot guarantee removal of all personal data. Human review is mandatory.",
     }
-    manifest_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    manifest_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return report
 
 def main() -> None:
