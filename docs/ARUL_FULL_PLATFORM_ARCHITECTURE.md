@@ -24,7 +24,7 @@ A polished interface must never imply that an unavailable model, GPU, voice engi
 
 ## Logical architecture
 
-\`\`\`text
+```text
 ARUL Web Workspace (Tamil-first, responsive)
   ├── Chat UI / conversation history / uploads
   ├── Voice UI (mic permission, recording state, playback)
@@ -42,7 +42,7 @@ ARUL API (FastAPI; typed request/response contracts)
           │
           ▼
 ARUL model + tokenizer + approved datasets + versioned checkpoints
-\`\`\`
+```
 
 The diagram is a target design, not a claim that these services are implemented.
 
@@ -56,10 +56,10 @@ The diagram is a target design, not a claim that these services are implemented.
 - Treat the present v17 6-layer/256-width/1024-vocabulary checkpoint as an experimental small model, not as a capable commercial assistant. Test response quality before making it the default.
 
 Suggested future API contract (implement only with tests and authentication):
-- \`POST /v1/chat/completions\`: validated messages, optional conversation ID, streaming/non-streaming mode.
-- \`GET /v1/chat/conversations\` and \`GET /v1/chat/conversations/{id}\`: authenticated history.
-- \`POST /v1/voice/transcribe\` and \`POST /v1/voice/speak\`: only when a disclosed and permitted speech engine exists.
-- \`GET /v1/models/active\`: active checkpoint, tokenizer fingerprint, evaluation status, and availability.
+- `POST /v1/chat/completions`: validated messages, optional conversation ID, streaming/non-streaming mode.
+- `GET /v1/chat/conversations` and `GET /v1/chat/conversations/{id}`: authenticated history.
+- `POST /v1/voice/transcribe` and `POST /v1/voice/speak`: only when a disclosed and permitted speech engine exists.
+- `GET /v1/models/active`: active checkpoint, tokenizer fingerprint, evaluation status, and availability.
 
 ## Voice interaction
 
