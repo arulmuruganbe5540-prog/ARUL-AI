@@ -78,7 +78,7 @@ class ImageTranslationNet(nn.Module):
         self.up1 = nn.ConvTranspose2d(base * 2, base, 4, 2, 1)
         self.dec1 = nn.Sequential(nn.Conv2d(base * 2, base, 3, 1, 1), nn.GELU())
         self.up0 = nn.ConvTranspose2d(base, base, 4, 2, 1)
-        self.out = nn.Sequential(nn.Conv2d(base * 2, base, 3, 1, 1), nn.GELU(), nn.Conv2d(base, 3, 3, 1, 1), nn.Tanh())
+        self.out = nn.Sequential(nn.Conv2d(base + 3, base, 3, 1, 1), nn.GELU(), nn.Conv2d(base, 3, 3, 1, 1), nn.Tanh())
 
     def forward(self, x):
         a = self.enc1(x)
