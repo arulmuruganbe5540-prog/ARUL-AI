@@ -83,6 +83,8 @@ class KaggleNotebookTests(unittest.TestCase):
         self.assertIn("backend/media_train.py", source)
         self.assertIn("arul_image_pairs", source)
         self.assertIn("arul_video_frames", source)
+        self.assertIn("backend/still_video_train.py", source)
+        self.assertIn("single_image_to_video", source)
         self.assertIn("arul_media_step_downloads", source)
         self.assertIn("held-out pixel metrics", source)
         self.assertIn("evaluation_epoch_", source)
