@@ -56,6 +56,17 @@ class CapabilityEvaluationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "not valid Python"):
                 read_task_records(path)
 
+    def test_separates_same_question_by_language(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "tasks.jsonl"
+            rows = [
+                {"task_type": "text", "language": "ta", "question": "What is Tamil?", "expected_answer": "தமிழ்"},
+                {"task_type": "text", "language": "en", "question": "What is Tamil?", "expected_answer": "Tamil"},
+            ]
+            path.write_text("\\n".join(json.dumps(row, ensure_ascii=False) for row in rows), encoding="utf-8")
+            records = read_task_records(path)
+            self.assertEqual([item["language"] for item in records], ["ta", "en"])
+
     def test_plain_text_training_corpus_checks_question_substrings(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
