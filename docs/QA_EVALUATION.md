@@ -101,7 +101,7 @@ leakage checks. If no remedial file is attached, the report says
 `awaiting_separate_reviewed_data`; it never trains on failed test questions.
 
 The per-round `tamil_qa_test.jsonl` is a progress/development benchmark because
-its scores guide remediation. Keep a separate, untouched final test set for a
-one-time final assessment before claiming mastery. Image-to-image, video,
+its scores guide remediation. Keep a separate, untouched `tamil_qa_final_test.jsonl` for a
+one-time final assessment after all rounds and remediation, before claiming mastery. Image-to-image, video,
 coding, mathematics, Tamil, and English will need capability-specific held-out
 tasks and metrics; this Q&A evaluator does not certify those tasks.
