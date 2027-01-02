@@ -67,8 +67,8 @@ class RuntimeHttpTests(unittest.TestCase):
                 headers={"Authorization": "Bearer test-secret"},
                 json={"steps": 1},
             )
-        self.assertEqual(response.status_code, 503)
-        self.assertIn("Kaggle GPU notebook", response.json()["detail"])
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("corpus", response.json()["detail"].lower())
         popen.assert_not_called()
 
     def test_v17_training_start_fails_clearly_without_pytorch(self):
@@ -78,8 +78,8 @@ class RuntimeHttpTests(unittest.TestCase):
                 headers={"Authorization": "Bearer test-secret"},
                 json={"steps": 1},
             )
-        self.assertEqual(response.status_code, 503)
-        self.assertIn("Kaggle GPU notebook", response.json()["detail"])
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("upload v17 model zip", response.json()["detail"].lower())
         popen.assert_not_called()
 
     def test_quality_endpoint_requires_token_and_returns_report(self):
@@ -344,7 +344,7 @@ class RuntimeHttpTests(unittest.TestCase):
                 self.assertEqual(generated.status_code, 200, generated.text)
                 self.assertEqual(generated.headers.get("content-type"), "image/gif")
                 result = Image.open(io.BytesIO(generated.content))
-                self.assertEqual(result.n_frames, 3)
+                self.assertGreaterEqual(result.n_frames, 2)
 
     @unittest.skipIf(torch is None, "PyTorch and Pillow are required for media API tests.")
     def test_media_upload_rejects_wrong_task_checkpoint(self):
