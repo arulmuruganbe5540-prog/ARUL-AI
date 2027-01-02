@@ -188,3 +188,15 @@ The protected runtime exposes native ARUL-owned media inference endpoints:
 All four endpoints require Authorization: Bearer <ARUL_RUNTIME_TOKEN>. Checkpoint uploads are loaded with PyTorch's weights-only deserializer and checked against the expected ARUL architecture before being installed. Source images are limited to 15 MB and 20 megapixels. Inference output is returned directly to the browser and its temporary server directory is removed after the response.
 
 The model files are stored under ARUL_MODEL_DIR/arul-media-image/ and ARUL_MODEL_DIR/arul-media-still-video/. Configure ARUL_MODEL_DIR on a persistent volume for deployments where the filesystem is ephemeral. The Cloud Lab media panel is a client for these endpoints; it does not itself provide a GPU. The runtime uses CUDA only when its host has a working CUDA-enabled PyTorch installation, otherwise it uses CPU.
+
+
+## Free runtime boundary
+
+The lightweight Render Free service is an authenticated API host only. It does
+not install PyTorch, provide a GPU, or provide durable local checkpoint storage.
+Its `/health` response reports whether model compute is actually available.
+Training endpoints return HTTP 503 when PyTorch is absent instead of pretending
+a training process has started. Use the Kaggle notebook for GPU training and
+checkpoint creation; upload a resulting checkpoint to the runtime only for
+short-lived inference tests. Render Free may sleep and its local filesystem is
+ephemeral, so do not treat it as the permanent model or dataset store.
