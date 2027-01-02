@@ -18,5 +18,5 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Run corpus preparation tests
-        run: python -m unittest discover -s backend/tests -p 'test_*.py' -v
+      - name: Run corpus preparation and curriculum exporter tests
+        run: python -m unittest backend.tests.test_prepare_training_corpus backend.tests.test_curriculum_to_qa -v
