@@ -156,8 +156,14 @@ def read_task_records(path: Path, training_corpus: Path | None = None) -> list[d
             r"<\|user\|>\s*(.*?)\s*<\|assistant\|>", training_text, flags=re.DOTALL
         )
         if training_questions:
-            training_keys = {normalize(q) for q in training_questions}
-            overlap = [r["question"] for r in records if normalize(r["question"]) in training_keys]
+            training_keys = [normalize(q) for q in training_questions]
+            # Typed training prompts include a skill/language prefix; check
+            # whether the raw benchmark question appears inside that prompt.
+            overlap = [
+                r["question"] for r in records
+                if any(normalize(r["question"]) == key or normalize(r["question"]) in key
+                       for key in training_keys)
+            ]
         else:
             # For plain-text language-model corpora, compare normalized
             # questions against the complete normalized text. This is an
