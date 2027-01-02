@@ -17,6 +17,7 @@ def build_records(input_path: Path) -> tuple[str, list[dict], int]:
     sources: dict[tuple[str, str, str, str], dict] = {}
     rendered: list[str] = []
     seen: set[tuple[str, str]] = set()
+    question_answers: dict[str, str] = {}
     duplicates = 0
 
     try:
@@ -68,10 +69,18 @@ def build_records(input_path: Path) -> tuple[str, list[dict], int]:
                 )
 
         pair = (question, answer)
+        normalized_question = " ".join(question.casefold().split())
+        previous_answer = question_answers.get(normalized_question)
+        if previous_answer is not None and previous_answer != answer:
+            raise ValueError(
+                f"Line {line_number}: the same normalized question has different answers; "
+                "review and resolve the conflicting Q&A records before training."
+            )
         if pair in seen:
             duplicates += 1
             continue
         seen.add(pair)
+        question_answers[normalized_question] = answer
         source_key = (values["source_name"].strip(), values["origin"].strip(),
                       values["license_or_permission"].strip(), values["collected_on"])
         source = sources.setdefault(source_key, {
