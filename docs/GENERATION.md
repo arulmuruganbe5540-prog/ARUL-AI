@@ -45,3 +45,80 @@ Sampling controls: `--temperature` (greater than zero) and `--top-k`
   generation rather than silently using incorrect token IDs.
 - No training, generation, GPU runtime, or deployment is claimed until run
   in an actual Python environment.
+
+
+## Original image and video research baselines
+
+The project now includes backend/media_train.py. Both model families are
+initialized randomly and train only on the supplied local dataset.
+
+### Image-to-image paired translation
+
+Prepare a directory with matching filenames:
+
+~~~text
+paired-images/
+  input/
+    0001.png
+    0002.png
+  target/
+    0001.png
+    0002.png
+~~~
+
+input/0001.png is the source image and target/0001.png is the desired
+transformed result. Keep each pair aligned and use only images you own or
+have permission to use. A deterministic held-out split is reserved for
+validation.
+
+Run:
+
+~~~bash
+python backend/media_train.py --task image \
+  --data data/paired-images --out models/arul-image-v0 \
+  --size 64 --epochs 5 --batch-size 4
+~~~
+
+### Video next-frame research
+
+This first video baseline learns to predict the next frame from a short
+sequence of prior frames. It is NOT yet a general prompt-to-video or
+single-image-to-video generator.
+
+Prepare at least two clip folders (or one sufficiently long clip), with
+chronologically ordered frames:
+
+~~~text
+video-frames/
+  clip-001/
+    000001.png
+    000002.png
+    000003.png
+    000004.png
+    000005.png
+  clip-002/
+    000001.png
+    000002.png
+    000003.png
+    000004.png
+    000005.png
+~~~
+
+Run:
+
+~~~bash
+python backend/media_train.py --task video \
+  --data data/video-frames --out models/arul-video-v0 \
+  --input-frames 4 --size 64 --epochs 5 --batch-size 2
+~~~
+
+Both tasks save latest.pt, the best validation checkpoint best.pt, and
+training.json. Validation reports MAE, MSE and PSNR; these pixel metrics
+are useful smoke checks but do not fully measure perceptual quality, motion
+coherence, or semantic correctness. Human review and a larger held-out
+benchmark are required before claiming useful media generation.
+
+The training code does not download pretrained weights, call an AI API, or
+fetch remote datasets. It requires a local rights-cleared dataset and a
+PyTorch/Pillow environment. Small CPU tests validate the code path; useful
+training needs an available GPU and a much larger, well-curated dataset.
