@@ -32,6 +32,7 @@ def load_rgb(path: Path, size: int) -> torch.Tensor:
 class StillVideoDataset(Dataset):
     """First frame + normalized timestamp -> later frame, split by clip."""
     def __init__(self, root: Path, size: int, split: str = "train", validation_fraction: float = .2):
+        self.size = size
         if not 0 < validation_fraction < .5:
             raise ValueError("validation_fraction must be between 0 and 0.5")
         clips = []
