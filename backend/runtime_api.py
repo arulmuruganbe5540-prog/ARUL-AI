@@ -1126,7 +1126,7 @@ def download_latest_approved_checkpoint(authorization: Optional[str] = Header(de
         media_type="application/zip",
         filename=f"arul_{object_id}.zip",
         background=BackgroundTask(lambda: temporary_path.unlink(missing_ok=True)),
-        headers={"X-ARUL-Checkpoint-Step": str(latest.get("object_id", ""))},
+        headers={"X-ARUL-Checkpoint-ID": object_id},
     )
 
 
