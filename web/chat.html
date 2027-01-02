@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ta">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<title>ARUL AI — Chat</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--panel2:#17263b;--line:#2a3b55;--text:#edf4ff;--muted:#9aabc3;--mint:#66d9c2;--blue:#8db7ff;--danger:#ff9c9c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,"Noto Sans Tamil",sans-serif;min-height:100vh}
+button,input,textarea{font:inherit}button{cursor:pointer}
+header{height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-bottom:1px solid var(--line);background:#101a2a}
+.brand{font-size:20px;font-weight:800}.brand b{color:var(--mint)}header a{color:var(--mint);text-decoration:none}
+.shell{max-width:1100px;margin:auto;min-height:calc(100vh - 64px);display:grid;grid-template-columns:250px minmax(0,1fr)}
+aside{border-right:1px solid var(--line);padding:18px 14px;background:#0e1828}
+.newchat,.connect,.send{border:1px solid #3c8d7c;background:#17483f;color:#eafffa;border-radius:11px;padding:11px 14px}
+.newchat{width:100%;text-align:left}.side-title{color:var(--muted);font-size:12px;margin:24px 8px 8px}
+.small{font-size:12px;color:var(--muted);line-height:1.55}.connection{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel)}
+.state{font-size:12px;color:#f1d89c}.state.ok{color:var(--mint)}.state.bad{color:var(--danger)}
+main{display:flex;flex-direction:column;min-width:0;min-height:calc(100vh - 64px)}
+.topline{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;align-items:center}
+.topline h1{font-size:18px;margin:0}.modeltag{font-size:12px;color:var(--muted);border:1px solid var(--line);padding:7px 10px;border-radius:20px}
+.messages{flex:1;padding:26px 24px 18px;overflow:auto;min-height:360px}
+.welcome{max-width:620px;margin:8vh auto 30px;text-align:center}.spark{font-size:34px;color:var(--mint)}.welcome h2{font-size:clamp(24px,4vw,34px);margin:12px 0}.welcome p{color:var(--muted);line-height:1.7}
+.examples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:26px;text-align:left}
+.example{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:13px;padding:13px;line-height:1.5}
+.message{max-width:780px;margin:0 auto 20px;display:flex;gap:12px;align-items:flex-start}
+.avatar{flex:0 0 32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#1a3445;color:var(--mint);font-weight:700}
+.bubble{min-width:0;flex:1;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
+.message.user .avatar{background:#26344d;color:var(--blue)}.message.user .bubble{background:#14243a;border:1px solid var(--line);border-radius:14px;padding:11px 14px}
+.meta{font-size:11px;color:var(--muted);margin-top:7px}
+.composer-wrap{padding:12px 24px 20px;border-top:1px solid var(--line);background:linear-gradient(transparent,#0b1220 20%)}
+.composer{max-width:820px;margin:auto;border:1px solid #3a4d68;background:#111d2f;border-radius:17px;padding:10px;box-shadow:0 10px 40px #0003}
+textarea{display:block;width:100%;resize:none;min-height:54px;max-height:180px;border:0;outline:0;background:transparent;color:var(--text);padding:8px 9px;line-height:1.6}
+.controls{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:4px}
+.leftcontrols{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.tool{border:1px solid var(--line);background:#17263b;color:var(--text);border-radius:10px;padding:8px 11px}
+.tool[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
+.send:disabled,.tool:disabled{opacity:.45;cursor:not-allowed}
+.hint{max-width:820px;margin:9px auto 0;text-align:center;color:var(--muted);font-size:11px;line-height:1.5}
+.notice{margin:0 auto 12px;max-width:820px;padding:10px 12px;border:1px solid #67552d;background:#302817;color:#f5d99b;border-radius:10px;font-size:12px;line-height:1.55}
+dialog{width:min(520px,calc(100% - 28px));border:1px solid var(--line);border-radius:16px;background:#111d2f;color:var(--text);padding:20px}
+dialog::backdrop{background:#0009}dialog h2{margin:0 0 8px;font-size:19px}
+.field{display:block;margin:14px 0;color:var(--muted);font-size:13px}.field input{display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:9px;background:#0b1422;color:var(--text)}
+.dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+@media(max-width:760px){.shell{grid-template-columns:1fr}aside{display:none}.topline{padding:14px 16px}.messages{padding:18px 14px}.composer-wrap{padding:10px 12px 16px}.examples{grid-template-columns:1fr}.welcome{margin:5vh auto 24px}}
+</style>
+</head>
+<body>
+<header><div class="brand">✦ <b>அருள்</b> AI</div><a href="./index.html">← ARUL முகப்பு</a></header>
+<div class="shell">
+<aside>
+<button class="newchat" id="newChat">＋ புதிய உரையாடல்</button>
+<div class="side-title">உரையாடல் நிலை</div>
+<div class="small">இந்தப் பக்கத்தில் உரையாடல் நினைவகம் தற்காலிகமானது. பக்கத்தை மூடினால் உரையாடல் அழியும்.</div>
+<div class="connection">
+<div class="small">ARUL Runtime</div>
+<div id="connectionState" class="state">இணைக்கப்படவில்லை</div>
+<button class="tool" id="settingsBtn" style="width:100%;margin-top:10px">Runtime அமைப்புகள்</button>
+<button class="tool" id="checkBtn" style="width:100%;margin-top:8px">இணைப்பைச் சோதிக்க</button>
+</div>
+<div class="side-title">குரல் வசதி</div>
+<div class="small">மைக்ரோஃபோன் அனுமதி நீங்கள் பொத்தானை அழுத்தும்போது மட்டுமே கேட்கப்படும். குரல் சேவை உலாவி / சாதனத்தைச் சார்ந்தது; ARUL-ன் சொந்த Speech மாடல் இன்னும் இல்லை.</div>
+</aside>
+<main>
+<div class="topline"><h1>புதிய உரையாடல்</h1><span class="modeltag" id="modelState">ARUL மாடல் நிலை: சரிபார்க்கப்படவில்லை</span></div>
+<div class="messages" id="messages" aria-live="polite">
+<div class="welcome" id="welcome"><div class="spark">✦</div><h2>என்ன உதவி வேண்டும்?</h2><p>தமிழில் கேளுங்கள். ARUL-ன் சொந்த மாடல் Runtime-இல் கிடைத்தால் அதிலிருந்து பதில் உருவாக்கப்படும்.</p>
+<div class="examples"><button class="example">தமிழில் ஒரு சிறிய கதையை எழுத உதவு.</button><button class="example">Python என்றால் என்ன? எளிமையாக விளக்கு.</button><button class="example">25 × 48 கணக்கை விளக்கத்துடன் செய்.</button><button class="example">ஒரு இணையதளம் உருவாக்க என்ன தேவை?</button></div></div>
+</div>
+<div class="composer-wrap">
+<div class="notice">முக்கியம்: Runtime token இந்த browser session-இல் மட்டும் வைக்கப்படும்; URL மட்டும் இந்த browser-ல் சேமிக்கப்படும். பகிரப்பட்ட சாதனத்தில் token பயன்படுத்த வேண்டாம். ARUL checkpoint கிடைக்காவிட்டால் பதில் உருவாகாது; கற்பனைப் பதில் காட்டப்படாது.</div>
+<div class="composer">
+<textarea id="prompt" rows="2" maxlength="2000" placeholder="அருளிடம் ஏதாவது கேளுங்கள்..." aria-label="உங்கள் செய்தி"></textarea>
+<div class="controls"><div class="leftcontrols"><button class="tool" id="micBtn" type="button" aria-label="குரல் உள்ளீடு" title="பேசுங்கள்">🎙 பேசு</button><button class="tool" id="speakBtn" type="button" aria-pressed="false" title="AI பதிலை குரலில் படிக்க">🔊 குரல் பதில்: இல்லை</button><button class="tool" id="exportBtn" type="button">உரையாடலைப் பதிவிறக்கு</button></div><button class="send" id="sendBtn" type="button">அனுப்பு ↑</button></div>
+</div><div class="hint">Enter — அனுப்பு · Shift + Enter — புதிய வரி · ARUL பதில்கள் சோதனை நிலையில் இருக்கலாம்.</div>
+</div>
+</main>
+</div>
+<dialog id="settings">
+<h2>ARUL Runtime இணைப்பு</h2>
+<p class="small">இங்கு உங்கள் சொந்த Runtime URL மற்றும் Render-ல் பாதுகாப்பாக வைத்துள்ள ARUL Runtime Token-ஐ உள்ளிடவும். Token-ஐ யாரிடமும் பகிர வேண்டாம்.</p>
+<label class="field">Runtime HTTPS URL<input id="apiUrl" type="url" placeholder="https://arul-ai-runtime.onrender.com" autocomplete="url"></label>
+<label class="field">Runtime Token<input id="apiToken" type="password" autocomplete="off" placeholder="ARUL_RUNTIME_TOKEN"></label>
+<div class="small">Token sessionStorage-ல் மட்டும் இருக்கும்; tab/session முடிந்ததும் நீங்கும். GitHub கோப்பில் token சேர்க்கப்படாது.</div>
+<div class="dialog-actions"><button class="tool" id="cancelSettings">மூடு</button><button class="connect" id="saveSettings">சேமித்து இணை</button></div>
+</dialog>
+<script>
+(() => {
+const $=id=>document.getElementById(id);
+const messages=$("messages"),prompt=$("prompt"),sendBtn=$("sendBtn");
+const dialog=$("settings");
+let history=[],busy=false,speakReplies=false,recognition=null,connected=false;
+const defaultUrl="https://arul-ai-runtime.onrender.com";
+$("apiUrl").value=localStorage.getItem("arul-runtime-url")||defaultUrl;
+$("apiToken").value=sessionStorage.getItem("arul-runtime-token")||"";
+function setState(text,kind=""){const el=$("connectionState");el.textContent=text;el.className="state "+kind;}
+function setModel(text){$("modelState").textContent=text;}
+function base(){const value=$("apiUrl").value.trim().replace(/\/+$/,"");if(!value)throw Error("Runtime URL உள்ளிடவும்.");const u=new URL(value);if(u.protocol!=="https:")throw Error("HTTPS Runtime URL மட்டுமே அனுமதி.");return value;}
+function token(){const value=$("apiToken").value.trim();if(!value)throw Error("Runtime Token உள்ளிடவும்.");return value;}
+async function api(path,options={}){const headers={"Authorization":"Bearer "+token(),...(options.headers||{})};if(options.body)headers["Content-Type"]="application/json";const response=await fetch(base()+path,{...options,headers});const body=await response.json().catch(()=>({detail:"சேவையகப் பதில் JSON வடிவில் இல்லை."}));if(!response.ok)throw Error(body.detail||("HTTP "+response.status));return body;}
+function addMessage(role,text,meta=""){const welcome=$("welcome");if(welcome)welcome.remove();const row=document.createElement("div");row.className="message "+role;const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent=role==="user"?"நீ":"அ";const content=document.createElement("div");content.className="bubble";content.textContent=text;if(meta){const m=document.createElement("div");m.className="meta";m.textContent=meta;content.appendChild(m);}row.append(avatar,content);messages.appendChild(row);messages.scrollTop=messages.scrollHeight;return content;}
+function reset(){history=[];messages.innerHTML='<div class="welcome" id="welcome"><div class="spark">✦</div><h2>என்ன உதவி வேண்டும்?</h2><p>தமிழில் கேளுங்கள். ARUL-ன் சொந்த மாடல் Runtime-இல் கிடைத்தால் அதிலிருந்து பதில் உருவாக்கப்படும்.</p><div class="examples"><button class="example">தமிழில் ஒரு சிறிய கதையை எழுத உதவு.</button><button class="example">Python என்றால் என்ன? எளிமையாக விளக்கு.</button><button class="example">25 × 48 கணக்கை விளக்கத்துடன் செய்.</button><button class="example">ஒரு இணையதளம் உருவாக்க என்ன தேவை?</button></div></div>';bindExamples();}
+function bindExamples(){document.querySelectorAll(".example").forEach(btn=>btn.addEventListener("click",()=>{prompt.value=btn.textContent;prompt.focus();}));}
+async function checkConnection(){try{setState("சோதிக்கிறது…");const response=await fetch(base()+"/health");if(!response.ok)throw Error("Health check தோல்வி: HTTP "+response.status);const data=await response.json();connected=true;setState("Runtime இணைக்கப்பட்டது","ok");setModel(data.capabilities?.model_compute_available?"Compute கிடைக்கிறது; checkpoint உறுதி செய்யப்படவில்லை":"Runtime உள்ளது; PyTorch இல்லை");return data;}catch(e){connected=false;setState("இணைப்பு தோல்வி","bad");setModel("ARUL மாடல் நிலை: கிடைக்கவில்லை");throw e;}}
+async function send(){const text=prompt.value.trim();if(!text||busy)return;try{base();token();}catch(e){dialog.showModal();setState("Token தேவை","bad");return;}
+busy=true;sendBtn.disabled=true;prompt.disabled=true;addMessage("user",text);history.push({role:"user",content:text});prompt.value="";const pending=addMessage("assistant","ARUL மாடலிடமிருந்து பதில் பெறுகிறது…");try{const result=await api("/v1/model/generate",{method:"POST",body:JSON.stringify({prompt:text,max_new_tokens:160,temperature:0.7,top_k:40})});pending.textContent=result.text||"மாடல் வெற்று பதில் அளித்தது.";const meta=[result.model_family,result.checkpoint,"step "+result.step,result.device].filter(Boolean).join(" · ");if(meta){const m=document.createElement("div");m.className="meta";m.textContent=meta;pending.appendChild(m);}history.push({role:"assistant",content:result.text||""});connected=true;setState("மாடல் பதிலளித்தது","ok");setModel("ARUL: "+(result.model_family||"சொந்த மாடல்"));if(speakReplies)speak(result.text||"");}catch(e){pending.textContent="பதில் உருவாக்க முடியவில்லை: "+e.message+"\n\nஇது உண்மையான Runtime பிழை. ARUL மாடல் பதில் என்று கற்பனை செய்து காட்டவில்லை.";setState("மாடல் பதில் கிடைக்கவில்லை","bad");setModel("ARUL மாடல்: சரிபார்க்கப்படவில்லை");history.pop();}finally{busy=false;sendBtn.disabled=false;prompt.disabled=false;prompt.focus();messages.scrollTop=messages.scrollHeight;}}
+function speak(text){if(!("speechSynthesis" in window)){setState("இந்த உலாவியில் குரல் வாசிப்பு இல்லை","bad");return;}window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang=/[\u0B80-\u0BFF]/.test(text)?"ta-IN":"en-IN";window.speechSynthesis.speak(utterance);}
+function startMic(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){setState("இந்த உலாவியில் Speech Recognition இல்லை","bad");return;}if(recognition){recognition.stop();recognition=null;$("micBtn").textContent="🎙 பேசு";return;}recognition=new SR();recognition.lang="ta-IN";recognition.interimResults=true;recognition.continuous=false;$("micBtn").textContent="■ நிறுத்து";setState("குரலைக் கேட்கிறது…");recognition.onresult=event=>{let text="";for(let i=event.resultIndex;i<event.results.length;i++)text+=event.results[i][0].transcript;prompt.value=text;};recognition.onerror=event=>setState("குரல் பிழை: "+event.error,"bad");recognition.onend=()=>{$("micBtn").textContent="🎙 பேசு";recognition=null;prompt.focus();};try{recognition.start();}catch(e){setState("மைக்ரோஃபோன் தொடங்க முடியவில்லை","bad");recognition=null;$("micBtn").textContent="🎙 பேசு";}}
+function exportChat(){if(!history.length){setState("பதிவிறக்க உரையாடல் இல்லை","bad");return;}const blob=new Blob([history.map(x=>(x.role==="user"?"நீங்கள்":"ARUL")+"\n"+x.content).join("\n\n")],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="arul-chat.txt";a.click();URL.revokeObjectURL(url);}
+$("settingsBtn").onclick=()=>dialog.showModal();$("cancelSettings").onclick=()=>dialog.close();
+$("saveSettings").onclick=async()=>{try{const u=base(),t=token();localStorage.setItem("arul-runtime-url",u);sessionStorage.setItem("arul-runtime-token",t);dialog.close();await checkConnection();}catch(e){setState(e.message,"bad");}};
+$("checkBtn").onclick=()=>checkConnection().catch(e=>setState(e.message,"bad"));
+$("newChat").onclick=reset;$("sendBtn").onclick=send;$("micBtn").onclick=startMic;$("exportBtn").onclick=exportChat;
+$("speakBtn").onclick=()=>{speakReplies=!speakReplies;$("speakBtn").setAttribute("aria-pressed",String(speakReplies));$("speakBtn").textContent=speakReplies?"🔊 குரல் பதில்: ஆம்":"🔊 குரல் பதில்: இல்லை";if(!speakReplies&&"speechSynthesis"in window)window.speechSynthesis.cancel();};
+prompt.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}});
+bindExamples();
+if(sessionStorage.getItem("arul-runtime-token"))checkConnection().catch(()=>{});
+})();
+</script>
+</body></html>
