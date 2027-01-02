@@ -146,7 +146,7 @@ class RuntimeHttpTests(unittest.TestCase):
             with zipfile.ZipFile(archive_buffer, "w") as archive:
                 archive.writestr("model/latest.pt", b"test-checkpoint")
                 archive.writestr("model/tokenizer.json", json.dumps({"vocab": {}}))
-            corpus = ("தமிழ் பயிற்சி உரை. இது ஒரு சோதனைப் பத்தி.\n\n" * 8).encode("utf-8")
+            corpus = ("தமிழ் பயிற்சி உரை. இது ஒரு சோதனைப் பத்தி.\n\n" * 20).encode("utf-8")
             with (
                 patch.object(runtime_api, "V17_INPUT", model_dir),
                 patch.object(runtime_api, "V17_CHECKPOINT", checkpoint_path),
