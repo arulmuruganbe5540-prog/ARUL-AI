@@ -25,7 +25,7 @@ class FineTuneCheckpointTests(unittest.TestCase):
                 ("கணினி அறிவியல் தரவு மற்றும் செயற்கை நுண்ணறிவு பற்றிய உரை " * 4).strip(),
             ]
             corpus = root / "corpus.txt"
-            corpus.write_text("\\n\\n".join(paragraphs), encoding="utf-8")
+            corpus.write_text("\n\n".join(paragraphs), encoding="utf-8")
             tokenizer_path = root / "tokenizer.json"
             tokenizer = ARULTokenizer.train(corpus.read_text(encoding="utf-8"), vocab_size=280)
             tokenizer.save(tokenizer_path)
