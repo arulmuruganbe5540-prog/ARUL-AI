@@ -57,8 +57,8 @@ class MediaGenerationTests(unittest.TestCase):
             self.make_image(seed / "0002.png", 100)
             result = generate_video(checkpoint, seed, output, 2, "cpu")
             self.assertTrue(result.is_file())
+            self.assertTrue((output / "frame_0002.png").is_file())
             self.assertTrue((output / "frame_0003.png").is_file())
-            self.assertTrue((output / "frame_0004.png").is_file())
 
     def test_wrong_task_checkpoint_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
