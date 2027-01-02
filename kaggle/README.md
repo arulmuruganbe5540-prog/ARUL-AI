@@ -9,7 +9,7 @@ This folder is prepared for Kaggle's official CLI. It does **not** contain Kaggl
 
 - Attach exactly one rights-cleared dataset file named `tamil_qa.jsonl`, `tamil_qa_corpus.txt`, or `tamil_corpus.txt`. The notebook automatically converts reviewed Q&A JSONL using `backend/build_qa_corpus.py`; it does not invent answers or fetch data.
 
-- Optionally attach a separate file named `tamil_qa_test.jsonl` with `question` and `expected_answer` fields. These questions and answers must not appear in training data. If attached, the notebook runs the held-out QA evaluator and includes its report in the output ZIP. If absent, only next-token training/validation metrics are reported.
+- Optionally attach a separate `tamil_capability_test.jsonl` for per-round math, Python AST, text, and explicit image/video unsupported reporting. It must not overlap any training or other test set. Python code is parsed but never executed.\n- Optionally attach a separate file named `tamil_qa_test.jsonl` with `question` and `expected_answer` fields. These questions and answers must not appear in training data. If attached, the notebook runs the held-out QA evaluator and includes its report in the output ZIP. If absent, only next-token training/validation metrics are reported.
 - Full training defaults to 5,000 steps, batch size 8, context length 256, width 256, 4 attention heads, 6 layers, and vocabulary size 1,024. This is the ARUL v15-sized scratch configuration, not a guarantee of model quality; use `TRAINING_MODE = "smoke"` for a short 20-step check.
 - Kaggle metadata requests GPU availability (`enable_gpu: true`). Kaggle may still deny GPU access when quota or account eligibility is unavailable; no GPU run starts during notebook synchronization.
 
