@@ -73,6 +73,7 @@ class QAEvaluationRequest(BaseModel):
 
 class CapabilityRecord(BaseModel):
     task_type: Literal["text", "math", "code", "image", "video"]
+    language: Optional[Literal["ta", "en"]] = None
     question: str = Field(min_length=1, max_length=1000)
     expected_answer: str = Field(min_length=1, max_length=4000)
     tolerance: str = Field(default="0", max_length=40)
@@ -612,16 +613,18 @@ def model_capability_evaluate(request: CapabilityEvaluationRequest, authorizatio
             )
             results.append({"case": index, **record, "prediction": prediction, **score})
         summary = {}
-        for task_type in ("text", "math", "code", "image", "video"):
-            group = [item for item in results if item["task_type"] == task_type]
-            if group:
-                supported = [item for item in group if item.get("passed") is not None]
-                summary[task_type] = {
-                    "cases": len(group),
-                    "supported_cases": len(supported),
-                    "pass_rate": round(sum(bool(item["passed"]) for item in supported) / len(supported), 4) if supported else None,
-                    "unsupported_cases": len(group) - len(supported),
-                }
+        grouped_results = {}
+        for item in results:
+            group_key = item["task_type"] + ("_" + item["language"] if item.get("language") else "")
+            grouped_results.setdefault(group_key, []).append(item)
+        for group_key, group in sorted(grouped_results.items()):
+            supported = [item for item in group if item.get("passed") is not None]
+            summary[group_key] = {
+                "cases": len(group),
+                "supported_cases": len(supported),
+                "pass_rate": round(sum(bool(item["passed"]) for item in supported) / len(supported), 4) if supported else None,
+                "unsupported_cases": len(group) - len(supported),
+            }
         test_bytes = json.dumps(record_dicts, ensure_ascii=False, sort_keys=True).encode("utf-8")
         return {
             "project": "ARUL AI",
