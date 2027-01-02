@@ -36,7 +36,11 @@ def generate(checkpoint: Path, source: Path, output: Path, frames: int, device: 
         stale.unlink()
     (output / "arul_single_image_video.gif").unlink(missing_ok=True)
     images = []
-    for index in range(frames):
+    first_path = output / "frame_0000.png"
+    save_tensor(source_tensor[0], first_path)
+    with Image.open(first_path) as image:
+        images.append(image.convert("RGB").copy())
+    for index in range(1, frames):
         timestamp = torch.tensor([[index / (frames - 1)]], dtype=torch.float32, device=device)
         prediction = model(source_tensor, timestamp)[0]
         path = output / f"frame_{index:04d}.png"
