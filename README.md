@@ -52,7 +52,8 @@ A genuinely original foundation model requires large amounts of lawful training 
 - [x] Add per-round math, text, and Python AST benchmark scoring; route weak supported domains to separate remedial training data
 - [x] Add Tamil/English language labels and math/code task prompts to the Q&A corpus builder
 - [x] Connect the protected capability evaluation endpoint and Cloud Lab test panel
-- [ ] Build and train original image-to-image and image-to-video models, then add artifact-based evaluation
+- [x] Add original from-scratch paired image-to-image and video next-frame research baselines with per-epoch held-out pixel metrics and resumable checkpoints
+- [ ] Build a useful general image-to-image / single-image-to-video generator and add perceptual/human-reviewed evaluation
 - [ ] Attach reviewed development, retention, remedial, and untouched final Q&A datasets; execute and inspect a real Kaggle run
 - [ ] Build backend inference and knowledge services
 - [ ] Research original image, video, and voice models when compute and data permit
