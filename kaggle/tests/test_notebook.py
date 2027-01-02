@@ -85,6 +85,7 @@ class KaggleNotebookTests(unittest.TestCase):
         self.assertIn("arul_video_frames", source)
         self.assertIn("arul_media_step_downloads", source)
         self.assertIn("held-out pixel metrics", source)
+        self.assertIn("evaluation_epoch_", source)
         self.assertIn("arul_v17_chat.zip", source)
         self.assertIn("arul_v17.zip", source)
         self.assertIn("backend/finetune_checkpoint.py", source)
