@@ -477,7 +477,7 @@ async def upload_media_checkpoint(
         raise HTTPException(status_code=409, detail="Stop training before replacing a media checkpoint.")
     if not model_zip.filename or not model_zip.filename.lower().endswith(".zip"):
         raise HTTPException(status_code=400, detail="Upload a ZIP containing best.pt or latest.pt.")
-    staging_parent = MODEL_DIR
+    staging_parent = output_dir.parent
     staging_parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix="arul-media-upload-", dir=str(staging_parent)))
     try:
