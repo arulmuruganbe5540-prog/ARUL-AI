@@ -60,6 +60,12 @@
 <pre id="evalOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1422;padding:12px;border-radius:8px;min-height:80px">மாடல் பதில் இங்கே வரும்.</pre>
 <div class="tiny">குறிப்பு: இது பயிற்சி பெற்ற ARUL checkpoint-ஐ மட்டுமே பயன்படுத்தும். தரமற்ற பதில் வந்தால் அது model quality பிரச்சினை; பதிலை உருவாக்க வேறு AI API பயன்படுத்தப்படாது.</div>
 </div>
+<div class="panel" id="arul-chat">
+<div class="titlebar"><div><b>ARUL Chat — சொந்த மாடல் உரையாடல்</b><div class="tiny">இது ChatGPT அல்ல; Runtime-ல் இயங்கும் ARUL checkpoint மட்டுமே பதிலளிக்கும்.</div></div><span class="status" id="chatState">Runtime தேவை</span></div>
+<label style="display:block;margin-top:12px">உங்கள் கேள்வி<textarea id="chatPrompt" style="min-height:76px" placeholder="அருளிடம் கேள்வி கேளுங்கள்…"></textarea></label>
+<div class="toolbar"><button class="btn primary" id="sendChat">அருளிடம் கேள்</button><button class="btn" id="clearChat">உரையாடலை அழி</button></div>
+<div id="chatMessages" aria-live="polite"></div>
+</div>
 <div id="notebook"><div class="titlebar"><div><b>Untitled — ARUL Training</b><div class="tiny">Python 3 · Jupyter Notebook வடிவம்</div></div><button class="btn" id="add">+ Code cell</button></div>
 <div id="cells"><section class="cell"><div class="cellhead"><b>In [ ]</b><span>Python · Cell 1</span></div><textarea spellcheck="false"># ARUL AI — சொந்த மாடல் பயிற்சி
 # இந்த Notebook-ஐ Kaggle / Colab-ல் இயக்க .ipynb ஆக ஏற்றுமதி செய்யவும்.
@@ -93,6 +99,11 @@ document.getElementById("loadVersions").onclick=async()=>{try{const d=await api(
 document.getElementById("runEval").onclick=async()=>{const out=document.getElementById("evalOutput"),meta=document.getElementById("evalMeta");try{out.textContent="ARUL பதில் உருவாக்குகிறது…";const d=await api("/v1/model/generate",{method:"POST",body:JSON.stringify({prompt:document.getElementById("evalPrompt").value,max_new_tokens:Number(document.getElementById("evalTokens").value),temperature:Number(document.getElementById("evalTemp").value),top_k:Number(document.getElementById("evalTopK").value)})});out.textContent=d.text;meta.textContent="Checkpoint: "+d.checkpoint+" · Step: "+d.step+" · Device: "+d.device+" · Validation loss: "+(d.validation_loss??"இன்னும் இல்லை");}catch(e){out.textContent=e.message;}};
 document.getElementById("refreshMetrics").onclick=async()=>{try{const d=await api("/v1/training/status");const m=d.training_metrics;document.getElementById("evalMeta").textContent=m?"Step: "+m.step+" · Validation loss: "+m.validation_loss+" · Split: "+Math.round((m.validation_fraction||0.1)*100)+"% · Device: "+m.device:(d.checkpoint_present?"Checkpoint உள்ளது; metrics file இல்லை.":"பயிற்சி checkpoint இன்னும் இல்லை.");runtimeOutput.textContent=JSON.stringify(d,null,2);}catch(e){showApiError(e)}};
 
+const chatPrompt=document.getElementById("chatPrompt"),chatMessages=document.getElementById("chatMessages"),chatState=document.getElementById("chatState"),sendChat=document.getElementById("sendChat");
+function addChatMessage(role,value){const box=document.createElement("div");box.className="panel";const head=document.createElement("b");head.textContent=role==="user"?"நீங்கள்":"அருள் AI";const body=document.createElement("p");body.style.whiteSpace="pre-wrap";body.textContent=value;box.append(head,body);chatMessages.append(box);}
+sendChat.onclick=async()=>{const prompt=chatPrompt.value.trim();if(!prompt)return;sendChat.disabled=true;chatState.textContent="பதில் உருவாக்குகிறது…";addChatMessage("user",prompt);chatPrompt.value="";try{const d=await api("/v1/model/generate",{method:"POST",body:JSON.stringify({prompt,max_new_tokens:128,temperature:0.7,top_k:40})});addChatMessage("assistant",d.text||"வெற்று பதில்");chatState.textContent="ARUL பதிலளித்தது · Step "+(d.step??"—")+" · "+d.device;}catch(e){addChatMessage("assistant","இணைப்பு/மாடல் பிழை: "+e.message);chatState.textContent="பிழை";}finally{sendChat.disabled=false;}};
+document.getElementById("clearChat").onclick=()=>{chatMessages.replaceChildren();chatState.textContent="உரையாடல் அழிக்கப்பட்டது";};
+chatPrompt.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendChat.click();}});
 const kaggleReportFile=document.getElementById("kaggleReportFile");
 kaggleReportFile.addEventListener("change",async()=>{
  const state=document.getElementById("kaggleReportState");
