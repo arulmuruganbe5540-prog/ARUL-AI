@@ -146,3 +146,31 @@ python backend/media_generate.py --task video \
 The video command saves numbered PNG frames and an animated GIF. Autoregressive
 predictions can blur or drift over time; this is a proof-of-pipeline baseline,
 not cinematic video synthesis.
+
+
+## Single-image-to-video research baseline
+
+A separate original model accepts one still image and a normalized time value,
+then predicts a frame for that point in time. It is trained from clip folders
+using each clip's first frame as conditioning and later frames as targets.
+
+~~~bash
+python backend/still_video_train.py \
+  --data data/video-frames --out models/arul-still-video-v0 \
+  --size 64 --epochs 5 --batch-size 2
+~~~
+
+Generate a short sequence from one still image:
+
+~~~bash
+python backend/still_video_generate.py \
+  --checkpoint models/arul-still-video-v0/best.pt \
+  --input data/source.png --output outputs/arul-still-video \
+  --frames 16
+~~~
+
+This is an early frame-conditioned research baseline, not text-to-video.
+It can learn only motion patterns represented by its training clips; a single
+conditioning image plus time does not guarantee coherent object motion. Review
+the generated frames manually and use clip-disjoint held-out data. MAE/MSE/PSNR
+are pixel metrics, not a measure of realistic motion or semantic quality.
