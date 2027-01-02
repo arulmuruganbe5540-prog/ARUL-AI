@@ -41,4 +41,5 @@ assert.ok(scripts[0].includes('api("/v1/training/v17/upload"'), "Cloud Lab must 
 assert.ok(scripts[0].includes('api("/v1/training/v17/start"'), "Cloud Lab must start v17 fine-tuning from the website");
 assert.ok(scripts[0].includes('api("/v1/model/evaluate"'), "Cloud Lab must call the Q&A evaluation runtime endpoint");
 assert.ok(scripts[0].includes('api("/v1/model/evaluate/capabilities"'), "Cloud Lab must call the capability evaluation runtime endpoint");
+assert.ok(scripts[0].includes(String.raw\`split(/\\r?\\n/)\`), "JSONL upload handlers must split CRLF and LF lines");
 console.log("Cloud Lab inline JavaScript syntax, DOM IDs, runtime routes, and report viewers: OK");
