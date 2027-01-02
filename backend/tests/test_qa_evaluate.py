@@ -54,6 +54,21 @@ class QAEvaluationMetricTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "duplicate questions"):
                 read_test_records(path)
 
+    def test_rejects_question_inside_prefixed_skill_training_prompt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            test_path = Path(tmp) / "test.jsonl"
+            train_path = Path(tmp) / "train.txt"
+            test_path.write_text(
+                json.dumps({"question": "தமிழ் என்றால் என்ன?", "expected_answer": "தமிழ் மொழி."}, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            train_path.write_text(
+                "<|user|>\\nதமிழில் பதில் அளி: தமிழ் என்றால் என்ன?\\n<|assistant|>\\nதமிழ் ஒரு மொழி.",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "leakage detected"):
+                read_test_records(test_path, train_path)
+
     def test_rejects_training_test_question_overlap(self):
         with tempfile.TemporaryDirectory() as tmp:
             test_path = Path(tmp) / "test.jsonl"
