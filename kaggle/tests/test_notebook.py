@@ -110,7 +110,7 @@ class KaggleNotebookTests(unittest.TestCase):
         self.assertIn('"new-learning held-out test": qa_test_path', source)
         self.assertIn('"old-topic retention test": retention_test_path', source)
         self.assertIn('action != "advance"', source)
-        self.assertIn('retention_drop < -0.03', source)
+        self.assertIn('float(retention_drop) < -0.03', source)
         self.assertIn("'promotion_blocked': True", source)
         self.assertIn("Existing verified checkpoint is preserved", source)
 
