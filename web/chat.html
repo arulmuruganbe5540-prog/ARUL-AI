@@ -99,6 +99,17 @@ function setModel(text){$("modelState").textContent=text;}
 function base(){const value=$("apiUrl").value.trim().replace(/\/+$/,"");if(!value)throw Error("Runtime URL உள்ளிடவும்.");const u=new URL(value);if(u.protocol!=="https:")throw Error("HTTPS Runtime URL மட்டுமே அனுமதி.");return value;}
 function token(){const value=$("apiToken").value.trim();if(!value)throw Error("Runtime Token உள்ளிடவும்.");return value;}
 async function api(path,options={}){const headers={"Authorization":"Bearer "+token(),...(options.headers||{})};if(options.body)headers["Content-Type"]="application/json";const response=await fetch(base()+path,{...options,headers});const body=await response.json().catch(()=>({detail:"சேவையகப் பதில் JSON வடிவில் இல்லை."}));if(!response.ok)throw Error(body.detail||("HTTP "+response.status));return body;}
+async function gpuGenerate(text){
+ const created=await api("/v1/gpu/jobs",{method:"POST",body:JSON.stringify({prompt:text,max_new_tokens:160,temperature:0.7,top_k:40})});
+ const jobId=created.job_id,started=Date.now();
+ while(Date.now()-started<120000){
+  await new Promise(resolve=>setTimeout(resolve,2000));
+  const status=await api("/v1/gpu/jobs/"+encodeURIComponent(jobId));
+  if(status.status==="completed")return status.result||{};
+  if(status.status==="failed")throw Error((status.result&&status.result.error)||"Kaggle GPU வேலை தோல்வியடைந்தது.");
+ }
+ throw Error("Kaggle GPU Worker 2 நிமிடங்களில் பதில் அளிக்கவில்லை. Kaggle Notebook இயங்குகிறதா எனச் சரிபார்க்கவும்.");
+}
 function addMessage(role,text,meta=""){const welcome=$("welcome");if(welcome)welcome.remove();const row=document.createElement("div");row.className="message "+role;const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent=role==="user"?"நீ":"அ";const content=document.createElement("div");content.className="bubble";content.textContent=text;if(meta){const m=document.createElement("div");m.className="meta";m.textContent=meta;content.appendChild(m);}row.append(avatar,content);messages.appendChild(row);messages.scrollTop=messages.scrollHeight;return content;}
 function reset(){history=[];messages.innerHTML='<div class="welcome" id="welcome"><div class="spark">✦</div><h2>என்ன உதவி வேண்டும்?</h2><p>தமிழில் கேளுங்கள். ARUL-ன் சொந்த மாடல் Runtime-இல் கிடைத்தால் அதிலிருந்து பதில் உருவாக்கப்படும்.</p><div class="examples"><button class="example">தமிழில் ஒரு சிறிய கதையை எழுத உதவு.</button><button class="example">Python என்றால் என்ன? எளிமையாக விளக்கு.</button><button class="example">25 × 48 கணக்கை விளக்கத்துடன் செய்.</button><button class="example">ஒரு இணையதளம் உருவாக்க என்ன தேவை?</button></div></div>';bindExamples();}
 function bindExamples(){document.querySelectorAll(".example").forEach(btn=>btn.addEventListener("click",()=>{prompt.value=btn.textContent;prompt.focus();}));}
