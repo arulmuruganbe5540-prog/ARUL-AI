@@ -5,6 +5,8 @@ const assert = require("node:assert/strict");
 const html = fs.readFileSync("web/cloud-lab.html", "utf8");
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
 assert.equal(scripts.length, 1, "Cloud Lab should have one inline application script");
+assert.ok(html.includes('id="kaggleAction"'), "Cloud Lab must expose the secure Kaggle Actions bridge");
+assert.ok(html.includes("actions/workflows/kaggle-training.yml"), "Kaggle Actions bridge must target the dedicated training workflow");
 new vm.Script(scripts[0], { filename: "web/cloud-lab.html:inline-script" });
 
 const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
