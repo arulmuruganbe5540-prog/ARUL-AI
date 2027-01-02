@@ -63,7 +63,7 @@ class QAEvaluationMetricTests(unittest.TestCase):
                 encoding="utf-8",
             )
             train_path.write_text(
-                "<|user|>\\nதமிழில் பதில் அளி: தமிழ் என்றால் என்ன?\\n<|assistant|>\\nதமிழ் ஒரு மொழி.",
+                "<|user|>\nதமிழில் பதில் அளி: தமிழ் என்றால் என்ன?\n<|assistant|>\nதமிழ் ஒரு மொழி.",
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(ValueError, "leakage detected"):
