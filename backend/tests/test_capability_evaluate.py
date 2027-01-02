@@ -48,6 +48,14 @@ class CapabilityEvaluationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "duplicate"):
                 read_task_records(path)
 
+    def test_rejects_invalid_reference_python_code(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "tasks.jsonl"
+            row = {"task_type": "code", "question": "write code", "expected_answer": "def ("}
+            path.write_text(json.dumps(row), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "not valid Python"):
+                read_task_records(path)
+
     def test_rejects_training_overlap(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
