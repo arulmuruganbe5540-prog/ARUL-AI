@@ -51,6 +51,22 @@ class CheckpointStorageHttpTests(unittest.TestCase):
             )
         self.assertEqual(response.status_code, 503)
 
+    def test_latest_checkpoint_download_requires_worker_token(self):
+        response = self.client.get(
+            "/v1/checkpoints/approved/latest",
+            headers={"Authorization":"Bearer runtime-test-token"},
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_latest_checkpoint_download_returns_not_found_when_none_approved(self):
+        with patch.object(runtime_api.checkpoint_storage, "storage_configured", return_value=True), \
+             patch.object(runtime_api.checkpoint_storage, "list_approved_checkpoints", return_value=[]):
+            response = self.client.get(
+                "/v1/checkpoints/approved/latest",
+                headers={"Authorization":"Bearer worker-test-token"},
+            )
+        self.assertEqual(response.status_code, 404)
+
     def test_checkpoint_listing_is_blocked_until_storage_configured(self):
         with patch.object(runtime_api.checkpoint_storage, "storage_configured", return_value=False):
             response = self.client.get(

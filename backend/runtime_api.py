@@ -1100,6 +1100,36 @@ async def upload_approved_checkpoint(
         await checkpoint_zip.close()
 
 
+@app.get("/v1/checkpoints/approved/latest")
+def download_latest_approved_checkpoint(authorization: Optional[str] = Header(default=None)):
+    """Let only the private Kaggle worker resume from the newest approved checkpoint."""
+    require_gpu_worker(authorization)
+    if not checkpoint_storage.storage_configured():
+        raise HTTPException(status_code=503, detail="Private checkpoint storage is not configured on this runtime.")
+    try:
+        items = checkpoint_storage.list_approved_checkpoints(limit=50)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Private checkpoint storage listing failed: {type(exc).__name__}.") from exc
+    if not items:
+        raise HTTPException(status_code=404, detail="No approved continuation checkpoint is stored yet.")
+    latest = items[0]
+    object_id = latest["object_id"]
+    with tempfile.NamedTemporaryFile(prefix="arul-latest-checkpoint-", suffix=".zip", delete=False) as handle:
+        temporary_path = Path(handle.name)
+    try:
+        checkpoint_storage.download_approved_checkpoint(object_id, temporary_path)
+    except Exception as exc:
+        temporary_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=502, detail="Latest approved checkpoint could not be downloaded from private storage.") from exc
+    return FileResponse(
+        temporary_path,
+        media_type="application/zip",
+        filename=f"arul_{object_id}.zip",
+        background=BackgroundTask(lambda: temporary_path.unlink(missing_ok=True)),
+        headers={"X-ARUL-Checkpoint-ID": object_id},
+    )
+
+
 @app.get("/v1/checkpoints/approved")
 def list_approved_checkpoints(authorization: Optional[str] = Header(default=None)):
     require_token(authorization)

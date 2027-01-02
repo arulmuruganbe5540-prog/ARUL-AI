@@ -133,6 +133,25 @@ class KaggleNotebookTests(unittest.TestCase):
         self.assertIn("local ZIP remains available", source)
         self.assertIn("arul_latest_approved_checkpoint.zip", source)
 
+    def test_training_resumes_from_latest_durable_checkpoint_before_original_v17(self):
+        source = "\\n".join(self.cells)
+        self.assertIn("/v1/checkpoints/approved/latest", source)
+        self.assertIn("durable_checkpoint_zip", source)
+        self.assertIn("ARUL_GPU_WORKER_TOKEN", source)
+        self.assertIn("original v17 ZIP", source)
+        self.assertIn("முந்தைய பயிற்சியில் தேர்ச்சி பெற்ற Checkpoint", source)
+
+    def test_scheduled_training_workflow_is_gated_and_uses_private_gpu_kernel(self):
+        workflow = (ROOT / ".github" / "workflows" / "kaggle-scheduled-training.yml").read_text(encoding="utf-8")
+        self.assertIn("ARUL_KAGGLE_SCHEDULE_ENABLED", workflow)
+        self.assertIn("KAGGLE_API_TOKEN", workflow)
+        self.assertIn("dataset_sources", workflow)
+        self.assertIn("is_private", workflow)
+        self.assertIn("kaggle kernels push", workflow)
+        self.assertIn("NvidiaTeslaT4", workflow)
+        self.assertIn("workflow_dispatch", workflow)
+        self.assertIn("20:00", workflow)
+
     def test_gpu_worker_notebook_is_private_setup_safe_and_valid(self):
         path = ROOT / "kaggle" / "ARUL_AI_GPU_Inference_Worker.ipynb"
         notebook = json.loads(path.read_text(encoding="utf-8"))
